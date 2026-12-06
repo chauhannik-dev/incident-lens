@@ -22,9 +22,13 @@ func NewRepository(database *mongo.Database) *Repository {
 }
 
 func (r *Repository) Create(ctx context.Context, ownerSub string, incident Incident) (Incident, error) {
+	incident.OwnerSub = ownerSub
+	if err := incident.Validate(); err != nil {
+		return Incident{}, err
+	}
+
 	now := time.Now().UTC()
 	incident.ID = bson.NewObjectID()
-	incident.OwnerSub = ownerSub
 	incident.CreatedAt = now
 	incident.UpdatedAt = now
 
@@ -35,6 +39,9 @@ func (r *Repository) Create(ctx context.Context, ownerSub string, incident Incid
 }
 
 func (r *Repository) GetByID(ctx context.Context, ownerSub string, id bson.ObjectID) (Incident, error) {
+	if err := validateOwner(ownerSub); err != nil {
+		return Incident{}, err
+	}
 	filter := bson.M{
 		"_id":       id,
 		"auth0_sub": ownerSub,
@@ -51,6 +58,9 @@ func (r *Repository) GetByID(ctx context.Context, ownerSub string, id bson.Objec
 }
 
 func (r *Repository) ListByOwner(ctx context.Context, ownerSub string) ([]Incident, error) {
+	if err := validateOwner(ownerSub); err != nil {
+		return nil, err
+	}
 	filter := bson.M{"auth0_sub": ownerSub}
 	options := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
 
@@ -68,7 +78,16 @@ func (r *Repository) ListByOwner(ctx context.Context, ownerSub string) ([]Incide
 }
 
 func (r *Repository) Update(ctx context.Context, ownerSub string, incident Incident) (Incident, error) {
+	if err := validateOwner(ownerSub); err != nil {
+		return Incident{}, err
+	}
 	incident.OwnerSub = ownerSub
+	if incident.ID.IsZero() {
+		return Incident{}, errors.Join(ErrInvalidIncident, errors.New("id must not be empty"))
+	}
+	if err := incident.Validate(); err != nil {
+		return Incident{}, err
+	}
 	incident.UpdatedAt = time.Now().UTC()
 
 	filter := bson.M{
@@ -99,6 +118,9 @@ func (r *Repository) Update(ctx context.Context, ownerSub string, incident Incid
 }
 
 func (r *Repository) Delete(ctx context.Context, ownerSub string, id bson.ObjectID) error {
+	if err := validateOwner(ownerSub); err != nil {
+		return err
+	}
 	filter := bson.M{
 		"_id":       id,
 		"auth0_sub": ownerSub,

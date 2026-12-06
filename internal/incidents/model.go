@@ -1,0 +1,23 @@
+package incidents
+
+import (
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+)
+
+type Incident struct {
+	ID          bson.ObjectID `bson:"_id,omitempty" json:"id"`
+	OwnerSub    string        `bson:"auth0_sub" json:"-"`
+	Title       string        `bson:"title" json:"title"`
+	Description string        `bson:"description" json:"description"`
+	Service     string        `bson:"service" json:"service"`
+	Severity    string        `bson:"severity" json:"severity"`
+	Region      string        `bson:"region,omitempty" json:"region,omitempty"`
+	StartsAt    time.Time     `bson:"starts_at" json:"starts_at"`
+	EndsAt      time.Time     `bson:"ends_at" json:"ends_at"`
+	Status      string        `bson:"status" json:"status"`
+	SourceMode  string        `bson:"source_mode" json:"source_mode"`
+	CreatedAt   time.Time     `bson:"created_at" json:"created_at"`
+	UpdatedAt   time.Time     `bson:"updated_at" json:"updated_at"`
+}

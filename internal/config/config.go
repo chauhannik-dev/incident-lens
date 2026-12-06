@@ -1,0 +1,40 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+type Config struct {
+	HTTPAddr    string
+	Environment string
+	MongoURI    string
+	MongoDB     string
+}
+
+func Load() (Config, error) {
+	cfg := Config{
+		HTTPAddr:    valueOr("HTTP_ADDR", ":8080"),
+		Environment: valueOr("APP_ENV", "development"),
+		MongoURI:    strings.TrimSpace(os.Getenv("MONGODB_URI")),
+		MongoDB:     valueOr("MONGODB_DATABASE", "incident_lens"),
+	}
+	if !strings.HasPrefix(cfg.HTTPAddr, ":") && !strings.Contains(cfg.HTTPAddr, ":") {
+		return Config{}, fmt.Errorf("HTTP_ADDR must be a host:port or :port, got %q", cfg.HTTPAddr)
+	}
+	if strings.TrimSpace(cfg.Environment) == "" {
+		return Config{}, fmt.Errorf("APP_ENV must not be empty")
+	}
+	if cfg.MongoURI == "" {
+		return Config{}, fmt.Errorf("MONGODB_URI must not be empty")
+	}
+	return cfg, nil
+}
+
+func valueOr(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}

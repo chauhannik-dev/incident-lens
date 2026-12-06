@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"incident-lens/internal/config"
+	"incident-lens/internal/incidents"
 	"incident-lens/internal/storage"
 )
 
@@ -51,6 +52,13 @@ func run(logger *slog.Logger) error {
 			logger.Error("database shutdown failed")
 		}
 	}()
+	incidentRepository := incidents.NewRepository(db.Database)
+	indexCtx, cancelIndexes := context.WithTimeout(context.Background(), 10*time.Second)
+	err = incidentRepository.EnsureIndexes(indexCtx)
+	cancelIndexes()
+	if err != nil {
+		return errors.New("database setup failed; unable to prepare incident indexes")
+	}
 
 	router := newRouter(cfg)
 	server := &http.Server{

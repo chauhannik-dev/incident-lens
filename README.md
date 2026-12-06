@@ -23,4 +23,4 @@ Then open <http://localhost:8080> or run:
 curl -i http://localhost:8080/api/health
 ```
 
-The incident model and owner-scoped repository currently support create, read, list, update, and delete. Indexes, validation, and API handlers are the next Phase 2 steps.
+The incident model and owner-scoped repository support create, read, list, update, and delete. Required incident indexes are ensured during startup. API handlers are the next Phase 2 step.

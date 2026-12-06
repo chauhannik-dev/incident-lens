@@ -21,6 +21,20 @@ func NewRepository(database *mongo.Database) *Repository {
 	return &Repository{collection: database.Collection("incidents")}
 }
 
+func (r *Repository) EnsureIndexes(ctx context.Context) error {
+	model := mongo.IndexModel{
+		Keys: bson.D{
+			{Key: "auth0_sub", Value: 1},
+			{Key: "created_at", Value: -1},
+		},
+		Options: options.Index().SetName("owner_created_at"),
+	}
+	if _, err := r.collection.Indexes().CreateOne(ctx, model); err != nil {
+		return fmt.Errorf("create incident indexes: %w", err)
+	}
+	return nil
+}
+
 func (r *Repository) Create(ctx context.Context, ownerSub string, incident Incident) (Incident, error) {
 	incident.OwnerSub = ownerSub
 	if err := incident.Validate(); err != nil {

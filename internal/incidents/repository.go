@@ -66,3 +66,50 @@ func (r *Repository) ListByOwner(ctx context.Context, ownerSub string) ([]Incide
 	}
 	return incidents, nil
 }
+
+func (r *Repository) Update(ctx context.Context, ownerSub string, incident Incident) (Incident, error) {
+	incident.OwnerSub = ownerSub
+	incident.UpdatedAt = time.Now().UTC()
+
+	filter := bson.M{
+		"_id":       incident.ID,
+		"auth0_sub": ownerSub,
+	}
+	updates := bson.M{"$set": bson.M{
+		"title":       incident.Title,
+		"description": incident.Description,
+		"service":     incident.Service,
+		"severity":    incident.Severity,
+		"region":      incident.Region,
+		"starts_at":   incident.StartsAt,
+		"ends_at":     incident.EndsAt,
+		"status":      incident.Status,
+		"source_mode": incident.SourceMode,
+		"updated_at":  incident.UpdatedAt,
+	}}
+
+	result, err := r.collection.UpdateOne(ctx, filter, updates)
+	if err != nil {
+		return Incident{}, fmt.Errorf("update incident: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return Incident{}, ErrNotFound
+	}
+	return r.GetByID(ctx, ownerSub, incident.ID)
+}
+
+func (r *Repository) Delete(ctx context.Context, ownerSub string, id bson.ObjectID) error {
+	filter := bson.M{
+		"_id":       id,
+		"auth0_sub": ownerSub,
+	}
+
+	result, err := r.collection.DeleteOne(ctx, filter)
+	if err != nil {
+		return fmt.Errorf("delete incident: %w", err)
+	}
+	if result.DeletedCount == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

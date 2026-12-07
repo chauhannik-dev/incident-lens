@@ -37,6 +37,12 @@ func (r *Repository) EnsureIndexes(ctx context.Context) error {
 
 func (r *Repository) Create(ctx context.Context, ownerSub string, incident Incident) (Incident, error) {
 	incident.OwnerSub = ownerSub
+	if incident.Status == "" {
+		incident.Status = "queued"
+	}
+	if incident.SourceMode == "" {
+		incident.SourceMode = "fixture"
+	}
 	if err := incident.Validate(); err != nil {
 		return Incident{}, err
 	}
@@ -76,7 +82,7 @@ func (r *Repository) ListByOwner(ctx context.Context, ownerSub string) ([]Incide
 		return nil, err
 	}
 	filter := bson.M{"auth0_sub": ownerSub}
-	options := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	options := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(100)
 
 	cursor, err := r.collection.Find(ctx, filter, options)
 	if err != nil {

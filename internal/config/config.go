@@ -22,8 +22,9 @@ type Config struct {
 }
 
 func Load() (Config, error) {
+	port := valueOr("PORT", "8080")
 	cfg := Config{
-		HTTPAddr:      valueOr("HTTP_ADDR", ":8080"),
+		HTTPAddr:      valueOr("HTTP_ADDR", ":"+port),
 		Environment:   valueOr("APP_ENV", "development"),
 		MongoURI:      strings.TrimSpace(os.Getenv("MONGODB_URI")),
 		MongoDB:       valueOr("MONGODB_DATABASE", "incident_lens"),

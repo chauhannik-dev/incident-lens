@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: incident-lens
+    runtime: docker
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DATABASE
+        value: incident_lens
+      - key: AUTH0_DOMAIN
+        sync: false
+      - key: AUTH0_CLIENT_ID
+        sync: false
+      - key: AUTH0_AUDIENCE
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: LOKI_URL
+        sync: false
+      - key: LOKI_USER
+        sync: false
+      - key: LOKI_API_KEY
+        sync: false

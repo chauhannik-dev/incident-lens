@@ -302,9 +302,11 @@ We will implement one phase at a time. At the start of each phase, agree on its 
 - Walk through a supported case and an ambiguous case; show the quota error state without implying analysis succeeded.
 
 **Learn:** deployment, TLS, environment secrets, database network policy, logs/health, demo storytelling.  
+**Implementation status:** Docker packaging, Render Blueprint, platform `PORT` support, health check configuration, deployment notes, and a fixture-first demo walkthrough are implemented. A live deployment and Auth0 callback update still require the account owner to connect the repository and supply credentials in the hosting dashboard.
+
 **Checkpoint:** public fixture experience works; authenticated live-model/Loki flow works when credentials and quotas are available.
 
-The hosting provider for the Go service is intentionally undecided. Choose it during this phase based on current Go support, environment-variable secrets, HTTPS, and cost. Do not use GitHub Pages for the app backend; it only hosts static files and cannot run the Go API.
+Render is the selected host for the learning/demo deployment because it supports this Go service, managed HTTPS, and a free web-service option with sleep-on-idle limitations. Recheck current limits before deploying. Do not use GitHub Pages for the app backend; it only hosts static files and cannot run the Go API.
 
 ## 13. Explicit MVP trade-offs
 

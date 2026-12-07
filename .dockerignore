@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+AGENTS.md
+*.log
+incident-lens
+bin
+build
+dist

@@ -20,6 +20,7 @@ Set these environment variables before starting the service:
 - `LOKI_URL` (optional; configured Loki service base URL, such as `https://logs.example.com`)
 - `LOKI_USER` and `LOKI_API_KEY` (optional; set both for Loki Basic Auth, using a read-only credential)
 - `HTTP_ADDR` (default `:8080`)
+- `PORT` (used when `HTTP_ADDR` is unset; hosting platforms commonly provide it)
 - `APP_ENV` (default `development`)
 
 Keep the actual Atlas URI in your local environment; never commit it or paste it into chat. The service connects and pings MongoDB during startup, and disconnects on shutdown.
@@ -47,6 +48,14 @@ For AI analysis, configure `GEMINI_API_KEY` and `GEMINI_MODEL` in the server env
 Set `LOKI_URL` on the server to enable live collection. If the Loki gateway uses Basic Auth, set `LOKI_USER` and `LOKI_API_KEY` together; use a read-only account. The browser cannot set the Loki URL or credentials. Incident Lens builds a selector from the incident's service name and queries only its start/end time, with a maximum 24-hour window, 50 records, 1,000 characters per excerpt, a 10-second HTTP timeout, and a 2 MiB response cap. Service names used for Loki must contain only letters, digits, `_`, `-`, `.`, `/`, or `:`. Loki redirects are not followed. `POST /api/incidents/{id}/evidence` stores live records as evidence with source type `loki`; AI analysis can then use those records. Deterministic sample analysis remains available only for fixture incidents.
 
 The Loki URL is operator configuration and should point to a trusted HTTPS endpoint. Do not expose a Loki endpoint that is reachable only through arbitrary user input. The integration does not configure Loki itself or create credentials.
+
+### Deploy on Render
+
+The repository includes a Dockerfile and `render.yaml` Blueprint for the single Go web service. In Render, create a new Blueprint from this repository and provide the required Atlas and Auth0 values when prompted. Leave optional Gemini and Loki values empty if you want the fixture-only demo. Render supplies `PORT`; the server binds to it unless `HTTP_ADDR` is explicitly set. The `/api/health` endpoint is configured as the deployment health check.
+
+After Render assigns the service an HTTPS URL, add that exact origin to the Auth0 SPA's **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**. Add the Render service's outbound network access to Atlas if Atlas is restricted by IP; for a learning demo, prefer Atlas network access controls that avoid granting broad access where the host supports stable outbound IPs. Set or verify all values under Render's environment settings, then redeploy and check `https://<your-service>/api/health`.
+
+See [DEMO.md](DEMO.md) for the 3–5 minute fixture-first walkthrough. Render's free web services may sleep after inactivity, and their first request after sleep can be delayed; see [Render's free instance limits](https://render.com/docs/free). The service is suitable for a public learning demo, not production use without additional operational and security work.
 
 ### Phase 2 checkpoint
 

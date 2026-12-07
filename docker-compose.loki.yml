@@ -21,6 +21,7 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
       - incident-lens-local
     depends_on:

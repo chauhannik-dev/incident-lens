@@ -51,15 +51,21 @@ The Loki URL is operator configuration and should point to a trusted HTTPS endpo
 
 #### Local Loki demo
 
-For a local real-source demonstration, start the bundled Loki, Grafana, and synthetic checkout log generator:
+For a local real-source demonstration, start the bundled Loki, Grafana, synthetic checkout log generator, and Incident Lens app:
 
 ```sh
-docker compose -f docker-compose.loki.yml up -d
+docker compose -f docker-compose.loki.yml -f docker-compose.local-app.yml up -d --build
 ```
 
-Incident Lens must be on the same Docker network and use `LOKI_URL=http://incident-lens-local-loki:3100`; the Compose file joins the existing `incident-lens-local` network used by the local Docker app. The demo generator sends synthetic `checkout-api` logs to Loki every few seconds. Grafana is available at <http://localhost:3000>; open Explore, select `Incident Lens Loki`, and query `{service_name="checkout-api"}`.
+The app reads its local server configuration from the ignored `.env` file; Compose passes those settings into the container without printing them. The local-app Compose file overrides `LOKI_URL` to use the local Loki container and binds the app only to `127.0.0.1:8080`. Grafana is available at <http://localhost:3000>.
 
-In Incident Lens, create an incident with source **Live Loki**, service `checkout-api`, and a time window covering the generated logs (for example, the last 15 minutes). Then collect evidence. This stack is for local learning only: Grafana anonymous access is enabled and should not be exposed to the internet. Stop it with `docker compose -f docker-compose.loki.yml down`; add `-v` only if you also want to delete its stored Loki data.
+The generator continuously replays three synthetic production-style incidents after deployment `2026.12.07-rc2`: checkout failures from payment database pool saturation, inventory delays from Redis timeouts and slow database fallback, and token issuance failures from identity database pool saturation. Events include structured operation durations, dependency wait times, status codes, and recovery signals.
+
+Grafana provisions three dashboards automatically: **Checkout API — Payment Database Saturation**, **Inventory API — Redis Cache Degradation**, and **Identity API — Token Issuance Degradation**. Each dashboard puts error rates and a rolling p95 operation latency estimate next to the relevant dependency signals and log timeline. These demo latency series are calculated from `duration_ms` values in the synthetic Loki logs; they are intended to add debugging context, rather than represent an independently scraped Prometheus metrics service. In Grafana Explore, inspect a service with `{service_name="checkout-api", environment="demo"}`, `{service_name="inventory-api", environment="demo"}`, or `{service_name="identity-api", environment="demo"}`.
+
+In Incident Lens, sign in at <http://localhost:8080> and create an incident with source **Live Loki**, choose one of `checkout-api`, `inventory-api`, or `identity-api`, set a 15-minute time range, and describe the symptoms shown by its dashboard. Collect evidence, then choose **Run AI analysis**. This sends the bounded synthetic evidence to the configured Gemini model. The AI button appears only when both `GEMINI_API_KEY` and `GEMINI_MODEL` are configured in the app container.
+
+This stack is for local learning only: Grafana anonymous access is enabled and should not be exposed to the internet. Stop it with `docker compose -f docker-compose.loki.yml -f docker-compose.local-app.yml down`; add `-v` only if you also want to delete its stored Loki data.
 
 ### Deploy on Render
 

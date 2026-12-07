@@ -2,6 +2,7 @@ apiVersion: 1
 
 datasources:
   - name: Incident Lens Loki
+    uid: incident-lens-loki
     type: loki
     access: proxy
     url: http://incident-lens-loki:3100

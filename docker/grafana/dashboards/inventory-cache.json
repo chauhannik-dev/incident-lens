@@ -1,0 +1,47 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 0,
+  "id": null,
+  "panels": [
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Inventory API errors include Redis timeouts and database fallback deadline failures.",
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"drawStyle": "line", "lineWidth": 2}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "id": 1,
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "sum(count_over_time({service_name=\"inventory-api\", environment=\"demo\"} | json | level=\"error\" [1m]))", "legendFormat": "errors / minute", "queryType": "range", "refId": "A"}],
+      "title": "Inventory errors per minute",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Rolling p95 duration of inventory operations. The scenario shows cache timeouts and slow database fallback.",
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"drawStyle": "line", "lineWidth": 2}, "unit": "ms"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "id": 2,
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "quantile_over_time(0.95, {service_name=\"inventory-api\", environment=\"demo\"} | json | unwrap duration_ms [5m])", "legendFormat": "operation duration p95", "queryType": "range", "refId": "A"}],
+      "title": "Inventory operation latency (p95)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Structured fields expose cache miss rate, Redis latency, endpoint duration, and fallback failures.",
+      "gridPos": {"h": 12, "w": 24, "x": 0, "y": 8},
+      "id": 3,
+      "options": {"dedupStrategy": "none", "enableLogDetails": true, "prettifyLogMessage": true, "showCommonLabels": false, "showLabels": false, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true},
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "{service_name=\"inventory-api\", environment=\"demo\"}", "queryType": "range", "refId": "A"}],
+      "title": "Inventory API incident timeline",
+      "type": "logs"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["incident-lens", "inventory", "redis", "scenario"],
+  "templating": {"list": []},
+  "time": {"from": "now-15m", "to": "now"},
+  "timezone": "browser",
+  "title": "Inventory API — Redis Cache Degradation",
+  "uid": "inventory-redis-cache",
+  "version": 1
+}

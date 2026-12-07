@@ -1,0 +1,57 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 0,
+  "id": null,
+  "panels": [
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Token issuance failures are caused by identity database connection acquisition timeouts.",
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"drawStyle": "line", "lineWidth": 2}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "id": 1,
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "sum(count_over_time({service_name=\"identity-api\", environment=\"demo\"} | json | level=\"error\" [1m]))", "legendFormat": "errors / minute", "queryType": "range", "refId": "A"}],
+      "title": "Identity errors per minute",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Rolling p95 operation duration shows token endpoint latency rising with database pool wait.",
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"drawStyle": "line", "lineWidth": 2}, "unit": "ms"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "id": 2,
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "quantile_over_time(0.95, {service_name=\"identity-api\", environment=\"demo\"} | json | unwrap duration_ms [5m])", "legendFormat": "operation duration p95", "queryType": "range", "refId": "A"}],
+      "title": "Token operation latency (p95)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Correlate token endpoint failures with identity database pool occupancy and wait duration.",
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"drawStyle": "line", "lineWidth": 2}, "unit": "ms"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "id": 3,
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "max_over_time({service_name=\"identity-api\", environment=\"demo\"} | json | unwrap pool_wait_ms [1m])", "legendFormat": "pool wait", "queryType": "range", "refId": "A"}],
+      "title": "Identity database pool wait",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "incident-lens-loki"},
+      "description": "Structured event sequence contains deployment, pool saturation, token impact, and recovery.",
+      "gridPos": {"h": 12, "w": 24, "x": 0, "y": 16},
+      "id": 4,
+      "options": {"dedupStrategy": "none", "enableLogDetails": true, "prettifyLogMessage": true, "showCommonLabels": false, "showLabels": false, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true},
+      "targets": [{"datasource": {"type": "loki", "uid": "incident-lens-loki"}, "editorMode": "code", "expr": "{service_name=\"identity-api\", environment=\"demo\"}", "queryType": "range", "refId": "A"}],
+      "title": "Identity API incident timeline",
+      "type": "logs"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["incident-lens", "identity", "database", "scenario"],
+  "templating": {"list": []},
+  "time": {"from": "now-15m", "to": "now"},
+  "timezone": "browser",
+  "title": "Identity API — Token Issuance Degradation",
+  "uid": "identity-db-pool",
+  "version": 1
+}

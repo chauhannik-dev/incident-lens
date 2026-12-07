@@ -64,6 +64,8 @@
       .meta-pills { display:flex; flex-wrap:wrap; gap:7px; }
       .pill { display:inline-flex; align-items:center; padding:4px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:.75rem; }
       .incident-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
+      .analysis-rules { margin:14px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--panel-soft); color:var(--muted); font-size:.78rem; }
+      .analysis-rules strong { color:var(--text); }
       .detail-grid { display:grid; }
       .detail-section { padding:21px 24px; min-width:0; }
       .analysis-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(240px,1fr); gap:18px; }
@@ -130,7 +132,7 @@
               </div><div class="button-row"><button class="primary" type="submit">Create incident</button></div>
             </form>
             <article id="details" class="panel" hidden>
-              <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div></header>
+              <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div><p class="analysis-rules"><strong>AI analysis rules:</strong> 3 attempts per user per UTC day, 1 active analysis per user, and 2 analyses concurrently across the service. Failed attempts count toward the daily limit.</p></header>
               <div class="detail-grid">
                 <section id="analysis" class="detail-section" hidden><p class="eyebrow" id="analysis-heading">Analysis</p><h3 id="analysis-summary"></h3><div class="analysis-layout"><section><div id="hypotheses"></div></section><section class="analysis-side"><div><h4>Unknowns</h4><ul id="unknowns"></ul></div><div><h4>Safe next checks</h4><ul id="next-checks"></ul></div><div class="button-row"><button id="helpful" class="secondary">Helpful</button><button id="correction" class="secondary">Needs correction</button></div></section></div></section>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>

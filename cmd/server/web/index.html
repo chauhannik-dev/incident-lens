@@ -300,6 +300,7 @@
 
       async function selectIncident(incident) {
         selectedIncident = incident;
+        sessionStorage.setItem("incident-lens-selected-incident", incident.id);
         document.querySelector("#evidence-panel").open = false;
         document.querySelector("#welcome").hidden = true;
         document.querySelector("#create-incident").hidden = true;
@@ -337,6 +338,11 @@
         document.querySelector("#user").textContent = `Signed in as ${user.name || user.email || "user"}`;
         message.textContent = "Your API access token is held by the Auth0 SDK in this browser session.";
         await loadIncidents();
+        const selectedID = sessionStorage.getItem("incident-lens-selected-incident");
+        if (selectedID) {
+          const incident = incidents.find((item) => item.id === selectedID);
+          if (incident) await selectIncident(incident);
+        }
       }
 
       async function start() {
@@ -357,7 +363,7 @@
               audience: config.audience,
               scope: "openid profile email offline_access"
             },
-            cacheLocation: "memory",
+            cacheLocation: "localstorage",
             useRefreshTokens: true
           });
           document.querySelector("#analyze-ai").hidden = !config.aiEnabled;
@@ -379,6 +385,7 @@
         try { await authClient.loginWithRedirect({ authorizationParams: { screen_hint: "signup" } }); } catch (error) { showError(error); }
       });
       document.querySelector("#logout").addEventListener("click", () => {
+        sessionStorage.removeItem("incident-lens-selected-incident");
         authClient.logout({ logoutParams: { returnTo: window.location.origin } });
       });
       document.querySelector("#seed").addEventListener("click", async () => {

@@ -302,7 +302,7 @@ We will implement one phase at a time. At the start of each phase, agree on its 
 - Walk through a supported case and an ambiguous case; show the quota error state without implying analysis succeeded.
 
 **Learn:** deployment, TLS, environment secrets, database network policy, logs/health, demo storytelling.  
-**Implementation status:** Docker packaging, Render Blueprint, platform `PORT` support, health check configuration, deployment notes, and a fixture-first demo walkthrough are implemented. The Blueprint prompts only for MongoDB/Auth0 values required at startup; Gemini and Loki remain optional. Go build and whitespace checks pass. The Docker image build could not be run because the local Docker daemon is not running. A live deployment, Auth0 callback update, and hosted end-to-end verification remain pending account-owner setup.
+**Implementation status:** Docker packaging, Render Blueprint, platform `PORT` support, health check configuration, deployment notes, and a fixture-first demo walkthrough are implemented. The Blueprint prompts only for MongoDB/Auth0 values required at startup; Gemini and Loki remain optional. `go build ./...`, whitespace checks, and `docker build -t incident-lens:phase8 .` pass. A live deployment, Auth0 callback update, and hosted end-to-end verification remain pending account-owner setup.
 
 **Checkpoint:** pending. Deploy the Blueprint, configure Atlas network access and Auth0's exact HTTPS callback/logout/origin URLs, then verify sign-in, fixture evidence, sample analysis, and feedback at the public URL. Optional Gemini/Loki flows can be verified when those integrations are configured.
 

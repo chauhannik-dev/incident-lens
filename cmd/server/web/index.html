@@ -94,6 +94,7 @@
         <h1>Make sense of incidents, faster.</h1>
         <p class="subheading">Collect the signals, review grounded hypotheses, and choose a safe next check.</p>
         <button id="login" class="primary" style="margin-top:22px">Sign in to Incident Lens</button>
+        <p class="subheading" style="margin:14px 0 0">New here? <a href="#" id="signup">Create an account</a></p>
       </section>
       <section id="signed-in" hidden>
         <div class="page-heading"><div><p class="eyebrow">Investigation workspace</p><h1>Your incidents</h1><p class="subheading">Review evidence and investigate what changed.</p></div><button id="new-incident" class="primary">＋ New incident</button></div>
@@ -326,9 +327,11 @@
             clientId: config.clientId,
             authorizationParams: {
               redirect_uri: window.location.origin,
-              audience: config.audience
+              audience: config.audience,
+              scope: "openid profile email offline_access"
             },
-            cacheLocation: "memory"
+            cacheLocation: "memory",
+            useRefreshTokens: true
           });
           document.querySelector("#analyze-ai").hidden = !config.aiEnabled;
           if (window.location.search.includes("code=") && window.location.search.includes("state=")) {
@@ -343,6 +346,10 @@
 
       document.querySelector("#login").addEventListener("click", async () => {
         try { await authClient.loginWithRedirect(); } catch (error) { showError(error); }
+      });
+      document.querySelector("#signup").addEventListener("click", async (event) => {
+        event.preventDefault();
+        try { await authClient.loginWithRedirect({ authorizationParams: { screen_hint: "signup" } }); } catch (error) { showError(error); }
       });
       document.querySelector("#logout").addEventListener("click", () => {
         authClient.logout({ logoutParams: { returnTo: window.location.origin } });

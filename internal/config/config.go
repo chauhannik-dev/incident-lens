@@ -12,6 +12,7 @@ type Config struct {
 	MongoURI      string
 	MongoDB       string
 	Auth0Domain   string
+	Auth0ClientID string
 	Auth0Audience string
 }
 
@@ -22,6 +23,7 @@ func Load() (Config, error) {
 		MongoURI:      strings.TrimSpace(os.Getenv("MONGODB_URI")),
 		MongoDB:       valueOr("MONGODB_DATABASE", "incident_lens"),
 		Auth0Domain:   strings.TrimSpace(os.Getenv("AUTH0_DOMAIN")),
+		Auth0ClientID: strings.TrimSpace(os.Getenv("AUTH0_CLIENT_ID")),
 		Auth0Audience: strings.TrimSpace(os.Getenv("AUTH0_AUDIENCE")),
 	}
 	if !strings.HasPrefix(cfg.HTTPAddr, ":") && !strings.Contains(cfg.HTTPAddr, ":") {
@@ -33,8 +35,8 @@ func Load() (Config, error) {
 	if cfg.MongoURI == "" {
 		return Config{}, fmt.Errorf("MONGODB_URI must not be empty")
 	}
-	if cfg.Auth0Domain == "" || cfg.Auth0Audience == "" {
-		return Config{}, fmt.Errorf("AUTH0_DOMAIN and AUTH0_AUDIENCE must not be empty")
+	if cfg.Auth0Domain == "" || cfg.Auth0ClientID == "" || cfg.Auth0Audience == "" {
+		return Config{}, fmt.Errorf("AUTH0_DOMAIN, AUTH0_CLIENT_ID, and AUTH0_AUDIENCE must not be empty")
 	}
 	return cfg, nil
 }

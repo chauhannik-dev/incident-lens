@@ -12,6 +12,7 @@ type Incident struct {
 	Title       string        `bson:"title" json:"title"`
 	Description string        `bson:"description" json:"description"`
 	Service     string        `bson:"service" json:"service"`
+	FixtureKey  string        `bson:"fixture_key,omitempty" json:"-"`
 	Severity    string        `bson:"severity" json:"severity"`
 	Region      string        `bson:"region,omitempty" json:"region,omitempty"`
 	StartsAt    time.Time     `bson:"starts_at" json:"starts_at"`

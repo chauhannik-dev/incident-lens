@@ -32,6 +32,13 @@ func (r *Repository) EnsureIndexes(ctx context.Context) error {
 	if _, err := r.collection.Indexes().CreateOne(ctx, model); err != nil {
 		return fmt.Errorf("create incident indexes: %w", err)
 	}
+	fixtureModel := mongo.IndexModel{
+		Keys:    bson.D{{Key: "auth0_sub", Value: 1}, {Key: "fixture_key", Value: 1}},
+		Options: options.Index().SetName("owner_fixture_key").SetUnique(true).SetPartialFilterExpression(bson.M{"fixture_key": bson.M{"$exists": true}}),
+	}
+	if _, err := r.collection.Indexes().CreateOne(ctx, fixtureModel); err != nil {
+		return fmt.Errorf("create fixture ownership index: %w", err)
+	}
 	return nil
 }
 
@@ -95,6 +102,24 @@ func (r *Repository) ListByOwner(ctx context.Context, ownerSub string) ([]Incide
 		return nil, fmt.Errorf("decode incidents: %w", err)
 	}
 	return incidents, nil
+}
+
+func (r *Repository) ListFixturesByOwner(ctx context.Context, ownerSub string) ([]Incident, error) {
+	if err := validateOwner(ownerSub); err != nil {
+		return nil, err
+	}
+	filter := bson.M{"auth0_sub": ownerSub, "fixture_key": bson.M{"$exists": true, "$ne": ""}}
+	findOptions := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}})
+	cursor, err := r.collection.Find(ctx, filter, findOptions)
+	if err != nil {
+		return nil, fmt.Errorf("list fixture incidents: %w", err)
+	}
+	defer cursor.Close(ctx)
+	items := make([]Incident, 0)
+	if err := cursor.All(ctx, &items); err != nil {
+		return nil, fmt.Errorf("decode fixture incidents: %w", err)
+	}
+	return items, nil
 }
 
 func (r *Repository) Update(ctx context.Context, ownerSub string, incident Incident) (Incident, error) {

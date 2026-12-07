@@ -1,0 +1,255 @@
+package investigation
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"incident-lens/fixtures"
+	"incident-lens/internal/analysis"
+	"incident-lens/internal/evidence"
+	"incident-lens/internal/feedback"
+	"incident-lens/internal/incidents"
+)
+
+var (
+	ErrNotFound            = errors.New("resource not found")
+	ErrInvalidFeedback     = errors.New("invalid feedback")
+	ErrUnsupportedSource   = errors.New("fixture evidence is unavailable for this source mode")
+	ErrEvidenceUnavailable = errors.New("collect evidence before requesting an analysis")
+)
+
+type IncidentStore interface {
+	Create(context.Context, string, incidents.Incident) (incidents.Incident, error)
+	GetByID(context.Context, string, bson.ObjectID) (incidents.Incident, error)
+	ListByOwner(context.Context, string) ([]incidents.Incident, error)
+	ListFixturesByOwner(context.Context, string) ([]incidents.Incident, error)
+	Delete(context.Context, string, bson.ObjectID) error
+}
+
+type EvidenceStore interface {
+	ReplaceForIncident(context.Context, string, bson.ObjectID, []evidence.Evidence) ([]evidence.Evidence, error)
+	ListByIncident(context.Context, string, bson.ObjectID) ([]evidence.Evidence, error)
+	DeleteByIncident(context.Context, string, bson.ObjectID) error
+}
+
+type AnalysisStore interface {
+	Create(context.Context, string, analysis.Analysis) (analysis.Analysis, error)
+	LatestByIncident(context.Context, string, bson.ObjectID) (analysis.Analysis, error)
+	GetByID(context.Context, string, bson.ObjectID) (analysis.Analysis, error)
+	DeleteByIncident(context.Context, string, bson.ObjectID) error
+}
+
+type FeedbackStore interface {
+	Create(context.Context, string, feedback.Feedback) (feedback.Feedback, error)
+	DeleteByIncident(context.Context, string, bson.ObjectID) error
+}
+
+type Service struct {
+	incidents IncidentStore
+	evidence  EvidenceStore
+	analyses  AnalysisStore
+	feedback  FeedbackStore
+	scenarios []fixtures.Scenario
+}
+
+func New(incidentStore IncidentStore, evidenceStore EvidenceStore, analysisStore AnalysisStore, feedbackStore FeedbackStore) (*Service, error) {
+	scenarios, err := fixtures.Load()
+	if err != nil {
+		return nil, err
+	}
+	return &Service{incidents: incidentStore, evidence: evidenceStore, analyses: analysisStore, feedback: feedbackStore, scenarios: scenarios}, nil
+}
+
+func (s *Service) Seed(ctx context.Context, owner string) ([]incidents.Incident, error) {
+	items, err := s.incidents.ListFixturesByOwner(ctx, owner)
+	if err != nil {
+		return nil, fmt.Errorf("list incidents for fixture seeding: %w", err)
+	}
+	existing := make(map[string]bool, len(items))
+	for _, item := range items {
+		existing[item.FixtureKey] = true
+	}
+	now := time.Now().UTC()
+	for _, scenario := range s.scenarios {
+		if existing[scenario.Key] {
+			continue
+		}
+		_, err := s.incidents.Create(ctx, owner, incidents.Incident{
+			Title: scenario.Title, Description: scenario.Description, Service: scenario.Service,
+			Severity: scenario.Severity, FixtureKey: scenario.Key,
+			StartsAt: now.Add(-time.Hour), EndsAt: now,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("seed fixture incident %q: %w", scenario.Key, err)
+		}
+		existing[scenario.Key] = true
+	}
+	return s.incidents.ListByOwner(ctx, owner)
+}
+
+func (s *Service) Reset(ctx context.Context, owner string) ([]incidents.Incident, error) {
+	items, err := s.incidents.ListFixturesByOwner(ctx, owner)
+	if err != nil {
+		return nil, fmt.Errorf("list incidents for demo reset: %w", err)
+	}
+	for _, item := range items {
+		if item.FixtureKey == "" {
+			continue
+		}
+		if err := s.feedback.DeleteByIncident(ctx, owner, item.ID); err != nil {
+			return nil, err
+		}
+		if err := s.analyses.DeleteByIncident(ctx, owner, item.ID); err != nil {
+			return nil, err
+		}
+		if err := s.evidence.DeleteByIncident(ctx, owner, item.ID); err != nil {
+			return nil, err
+		}
+		if err := s.incidents.Delete(ctx, owner, item.ID); err != nil {
+			return nil, err
+		}
+	}
+	return s.Seed(ctx, owner)
+}
+
+func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID bson.ObjectID) ([]evidence.Evidence, error) {
+	incident, err := s.incidents.GetByID(ctx, owner, incidentID)
+	if errors.Is(err, incidents.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load incident for evidence: %w", err)
+	}
+	if incident.SourceMode != "fixture" {
+		return nil, ErrUnsupportedSource
+	}
+	current, err := s.evidence.ListByIncident(ctx, owner, incidentID)
+	if err != nil {
+		return nil, fmt.Errorf("check stored incident evidence: %w", err)
+	}
+	if len(current) > 0 {
+		return current, nil
+	}
+	scenario, ok := s.scenarioFor(incident)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	span := incident.EndsAt.Sub(incident.StartsAt)
+	records := make([]evidence.Evidence, len(scenario.Logs))
+	for i, excerpt := range scenario.Logs {
+		at := incident.StartsAt
+		if len(scenario.Logs) > 1 {
+			at = incident.StartsAt.Add(span * time.Duration(i) / time.Duration(len(scenario.Logs)-1))
+		}
+		records[i] = evidence.Evidence{
+			SourceType: "fixture", SourceName: scenario.Key, Timestamp: at,
+			Excerpt: truncateRunes(excerpt, 1000), SourceReference: fmt.Sprintf("fixture:%s:%d", scenario.Key, i),
+			Labels: map[string]string{"service": incident.Service, "scenario": scenario.Key},
+		}
+	}
+	return s.evidence.ReplaceForIncident(ctx, owner, incidentID, records)
+}
+
+func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.ObjectID) (analysis.Analysis, error) {
+	incident, err := s.incidents.GetByID(ctx, owner, incidentID)
+	if errors.Is(err, incidents.ErrNotFound) {
+		return analysis.Analysis{}, ErrNotFound
+	}
+	if err != nil {
+		return analysis.Analysis{}, fmt.Errorf("load incident for analysis: %w", err)
+	}
+	scenario, ok := s.scenarioFor(incident)
+	if !ok {
+		return analysis.Analysis{}, ErrNotFound
+	}
+	items, err := s.evidence.ListByIncident(ctx, owner, incidentID)
+	if err != nil {
+		return analysis.Analysis{}, fmt.Errorf("load incident evidence: %w", err)
+	}
+	if len(items) == 0 {
+		return analysis.Analysis{}, ErrEvidenceUnavailable
+	}
+	evidenceIDs := make([]bson.ObjectID, len(items))
+	for i := range items {
+		evidenceIDs[i] = items[i].ID
+	}
+	hypothesisEvidence := make([]bson.ObjectID, 0, len(scenario.SupportingLogs))
+	for _, index := range scenario.SupportingLogs {
+		if index < 0 || index >= len(items) {
+			return analysis.Analysis{}, fmt.Errorf("fixture %q contains an invalid evidence reference", scenario.Key)
+		}
+		hypothesisEvidence = append(hypothesisEvidence, items[index].ID)
+	}
+	result := analysis.Result{
+		Summary: scenario.Summary,
+		Hypotheses: []analysis.Hypothesis{{
+			Title: scenario.Hypothesis, Explanation: scenario.Summary, Confidence: scenario.Confidence,
+			EvidenceIDs: hypothesisEvidence, CounterEvidence: scenario.CounterEvidence,
+		}},
+		Unknowns: []string{scenario.Unknown}, NextChecks: []string{scenario.NextCheck},
+	}
+	return s.analyses.Create(ctx, owner, analysis.Analysis{
+		IncidentID: incidentID, Provider: "fixture", Model: "deterministic-sample",
+		Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
+	})
+}
+
+func (s *Service) ListEvidence(ctx context.Context, owner string, incidentID bson.ObjectID) ([]evidence.Evidence, error) {
+	if _, err := s.incidents.GetByID(ctx, owner, incidentID); errors.Is(err, incidents.ErrNotFound) {
+		return nil, ErrNotFound
+	} else if err != nil {
+		return nil, fmt.Errorf("load incident for evidence list: %w", err)
+	}
+	items, err := s.evidence.ListByIncident(ctx, owner, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (s *Service) LatestAnalysis(ctx context.Context, owner string, incidentID bson.ObjectID) (analysis.Analysis, error) {
+	item, err := s.analyses.LatestByIncident(ctx, owner, incidentID)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return analysis.Analysis{}, ErrNotFound
+	}
+	return item, err
+}
+
+func (s *Service) SaveFeedback(ctx context.Context, owner string, analysisID bson.ObjectID, rating, note string) (feedback.Feedback, error) {
+	if rating != "helpful" && rating != "needs_correction" {
+		return feedback.Feedback{}, ErrInvalidFeedback
+	}
+	if utf8.RuneCountInString(note) > 1000 {
+		return feedback.Feedback{}, ErrInvalidFeedback
+	}
+	analysisItem, err := s.analyses.GetByID(ctx, owner, analysisID)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return feedback.Feedback{}, ErrNotFound
+	} else if err != nil {
+		return feedback.Feedback{}, err
+	}
+	return s.feedback.Create(ctx, owner, feedback.Feedback{IncidentID: analysisItem.IncidentID, AnalysisID: analysisID, Rating: rating, Note: strings.TrimSpace(note)})
+}
+
+func (s *Service) scenarioFor(incident incidents.Incident) (fixtures.Scenario, bool) {
+	for _, scenario := range s.scenarios {
+		if (incident.FixtureKey != "" && scenario.Key == incident.FixtureKey) || (incident.FixtureKey == "" && scenario.Service == incident.Service) {
+			return scenario, true
+		}
+	}
+	return fixtures.Scenario{}, false
+}
+
+func truncateRunes(value string, max int) string {
+	if utf8.RuneCountInString(value) <= max {
+		return value
+	}
+	runes := []rune(value)
+	return string(runes[:max])
+}

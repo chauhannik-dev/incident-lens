@@ -14,9 +14,13 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"incident-lens/internal/analysis"
 	"incident-lens/internal/auth"
 	"incident-lens/internal/config"
+	"incident-lens/internal/evidence"
+	"incident-lens/internal/feedback"
 	"incident-lens/internal/incidents"
+	"incident-lens/internal/investigation"
 	"incident-lens/internal/storage"
 )
 
@@ -69,8 +73,17 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return errors.New("database setup failed; unable to prepare data indexes")
 	}
+	investigationService, err := investigation.New(
+		incidentRepository,
+		evidence.NewRepository(db.Database),
+		analysis.NewRepository(db.Database),
+		feedback.NewRepository(db.Database),
+	)
+	if err != nil {
+		return fmt.Errorf("load bundled investigation fixtures: %w", err)
+	}
 
-	router := newRouter(cfg, incidentRepository, authenticate)
+	router := newRouter(cfg, incidentRepository, authenticate, investigationService)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,
@@ -99,9 +112,16 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
-func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gin.HandlerFunc) *gin.Engine {
+func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gin.HandlerFunc, investigationService *investigation.Service) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
+	router.GET("/api/auth/config", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"domain":   cfg.Auth0Domain,
+			"clientId": cfg.Auth0ClientID,
+			"audience": cfg.Auth0Audience,
+		})
+	})
 
 	router.GET("/api/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
@@ -111,6 +131,7 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 		})
 	})
 	incidents.RegisterRoutes(router, incidentStore, authenticate)
+	investigation.RegisterRoutes(router, investigationService, authenticate)
 	router.GET("/api/auth/me", authenticate, func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"sub": auth.OwnerSub(c)})
 	})

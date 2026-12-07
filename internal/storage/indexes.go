@@ -42,6 +42,15 @@ func (m *Mongo) EnsureIndexes(ctx context.Context) error {
 				{Key: "created_at", Value: -1},
 			},
 		},
+		{
+			collection: "feedback",
+			name:       "owner_incident_created_at",
+			keys: bson.D{
+				{Key: "auth0_sub", Value: 1},
+				{Key: "incident_id", Value: 1},
+				{Key: "created_at", Value: -1},
+			},
+		},
 	}
 
 	for _, index := range indexes {

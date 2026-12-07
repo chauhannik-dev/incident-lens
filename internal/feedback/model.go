@@ -9,6 +9,7 @@ import (
 type Feedback struct {
 	ID         bson.ObjectID `bson:"_id,omitempty" json:"id"`
 	OwnerSub   string        `bson:"auth0_sub" json:"-"`
+	IncidentID bson.ObjectID `bson:"incident_id" json:"incident_id"`
 	AnalysisID bson.ObjectID `bson:"analysis_id" json:"analysis_id"`
 	Rating     string        `bson:"rating" json:"rating"`
 	Note       string        `bson:"note,omitempty" json:"note,omitempty"`

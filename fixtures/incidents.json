@@ -6,11 +6,14 @@
     "service": "checkout",
     "severity": "high",
     "logs": [
-      "10:02 deploy checkout version 2.4.1 completed",
-      "10:04 checkout p95 latency rose from 220ms to 3.8s",
-      "10:05 database connection pool wait exceeded 2s",
-      "10:06 checkout requests timing out while waiting for a database connection"
+      "deploy checkout version 2.4.1 completed",
+      "checkout p95 latency rose from 220ms to 3.8s",
+      "database connection pool wait exceeded 2s",
+      "checkout requests timing out while waiting for a database connection"
     ],
+    "confidence": "high",
+    "supporting_logs": [1, 2, 3],
+    "counter_evidence": [],
     "summary": "Checkout slowed after a deployment and requests waited for database connections.",
     "hypothesis": "The new release may have exhausted the database connection pool.",
     "unknown": "The logs do not prove which code change increased connection use.",
@@ -23,11 +26,14 @@
     "service": "orders-worker",
     "severity": "medium",
     "logs": [
-      "11:10 orders queue depth reached 1200",
-      "11:11 worker processed 40 messages in one minute",
-      "11:12 upstream publisher sent 110 messages in one minute",
-      "11:13 one worker restarted; no cause recorded"
+      "orders queue depth reached 1200",
+      "worker processed 40 messages in one minute",
+      "upstream publisher sent 110 messages in one minute",
+      "one worker restarted; no cause recorded"
     ],
+    "confidence": "medium",
+    "supporting_logs": [0, 1, 2, 3],
+    "counter_evidence": ["No logs identify why the worker restarted."],
     "summary": "The orders queue is growing faster than workers drain it.",
     "hypothesis": "A higher publish rate or reduced worker capacity may explain the backlog.",
     "unknown": "The available logs cannot distinguish increased traffic from a worker fault.",

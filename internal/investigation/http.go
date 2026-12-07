@@ -1,12 +1,15 @@
 package investigation
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"incident-lens/internal/analysis"
 	"incident-lens/internal/auth"
 	"incident-lens/internal/incidents"
 )
@@ -46,7 +49,19 @@ func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.Handl
 		c.JSON(http.StatusOK, gin.H{"evidence": items, "count": len(items)})
 	}))
 	routes.POST("/incidents/:id/analyze", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
-		item, err := service.Analyze(c.Request.Context(), auth.OwnerSub(c), id)
+		var body struct {
+			Mode string `json:"mode"`
+		}
+		body.Mode = "sample"
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<10)
+		if err := json.NewDecoder(c.Request.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid analysis request"})
+			return
+		}
+		if body.Mode == "" {
+			body.Mode = "sample"
+		}
+		item, err := service.Analyze(c.Request.Context(), auth.OwnerSub(c), id, body.Mode)
 		if err != nil {
 			writeInvestigationError(c, err)
 			return
@@ -100,8 +115,26 @@ func writeInvestigationError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound), errors.Is(err, incidents.ErrNotFound), errors.Is(err, mongo.ErrNoDocuments):
 		c.JSON(http.StatusNotFound, gin.H{"error": "resource not found"})
-	case errors.Is(err, ErrInvalidFeedback), errors.Is(err, ErrUnsupportedSource), errors.Is(err, ErrEvidenceUnavailable):
+	case errors.Is(err, ErrInvalidFeedback), errors.Is(err, ErrUnsupportedSource), errors.Is(err, ErrEvidenceUnavailable), errors.Is(err, ErrInvalidAnalysisMode):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrAIRateLimited):
+		c.JSON(http.StatusTooManyRequests, gin.H{"code": "USER_MODEL_RATE_LIMITED", "message": err.Error()})
+	case errors.Is(err, analysis.ErrModelQuota):
+		c.JSON(http.StatusTooManyRequests, gin.H{"code": analysis.ErrModelQuota.Error(), "message": "Gemini quota or rate limit reached. Your evidence is saved; Sample analysis remains available."})
+	case errors.Is(err, analysis.ErrModelBilling):
+		c.JSON(http.StatusPaymentRequired, gin.H{"code": analysis.ErrModelBilling.Error(), "message": "Gemini billing or prepaid balance needs attention. Your evidence is saved; Sample analysis remains available."})
+	case errors.Is(err, analysis.ErrModelInvalidKey):
+		c.JSON(http.StatusBadGateway, gin.H{"code": analysis.ErrModelInvalidKey.Error(), "message": "Gemini rejected the configured API key. Your evidence is saved; Sample analysis remains available."})
+	case errors.Is(err, analysis.ErrModelTimeout):
+		c.JSON(http.StatusGatewayTimeout, gin.H{"code": analysis.ErrModelTimeout.Error(), "message": "Gemini timed out. Your evidence is saved; Sample analysis remains available."})
+	case errors.Is(err, analysis.ErrModelUnavailable):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"code": analysis.ErrModelUnavailable.Error(), "message": "Gemini is temporarily unavailable. Your evidence is saved; Sample analysis remains available."})
+	case errors.Is(err, analysis.ErrModelRefused):
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"code": analysis.ErrModelRefused.Error(), "message": "Gemini did not provide an analysis for this evidence."})
+	case errors.Is(err, analysis.ErrModelNotConfigured):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"code": analysis.ErrModelNotConfigured.Error(), "message": "AI analysis is not configured. Sample analysis remains available."})
+	case errors.Is(err, analysis.ErrModelMalformed), errors.Is(err, analysis.ErrModelBadCitation), errors.Is(err, analysis.ErrModelRejected):
+		c.JSON(http.StatusBadGateway, gin.H{"code": "MODEL_RESPONSE_INVALID", "message": "Gemini returned an unusable response. Your evidence is saved; Sample analysis remains available."})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "investigation operation failed"})
 	}

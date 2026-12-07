@@ -78,6 +78,8 @@ func run(logger *slog.Logger) error {
 		evidence.NewRepository(db.Database),
 		analysis.NewRepository(db.Database),
 		feedback.NewRepository(db.Database),
+		geminiAnalyzer(cfg),
+		cfg.GeminiModel,
 	)
 	if err != nil {
 		return fmt.Errorf("load bundled investigation fixtures: %w", err)
@@ -117,9 +119,10 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 	router.Use(gin.Logger(), gin.Recovery())
 	router.GET("/api/auth/config", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"domain":   cfg.Auth0Domain,
-			"clientId": cfg.Auth0ClientID,
-			"audience": cfg.Auth0Audience,
+			"domain":    cfg.Auth0Domain,
+			"clientId":  cfg.Auth0ClientID,
+			"audience":  cfg.Auth0Audience,
+			"aiEnabled": cfg.GeminiAPIKey != "" && cfg.GeminiModel != "",
 		})
 	})
 
@@ -145,4 +148,11 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 		staticServer.ServeHTTP(c.Writer, c.Request)
 	})
 	return router
+}
+
+func geminiAnalyzer(cfg config.Config) analysis.Analyzer {
+	if cfg.GeminiAPIKey == "" || cfg.GeminiModel == "" {
+		return nil
+	}
+	return analysis.NewGemini(cfg.GeminiAPIKey, cfg.GeminiModel)
 }

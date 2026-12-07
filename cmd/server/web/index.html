@@ -58,10 +58,11 @@
           <p id="incident-meta"></p>
           <button id="collect">Collect fixture evidence</button>
           <button id="analyze">Run sample analysis</button>
+          <button id="analyze-ai" hidden>Run AI analysis</button>
           <h3>Evidence</h3>
           <ul id="evidence"></ul>
           <section id="analysis" hidden>
-            <h3>Sample analysis</h3>
+            <h3 id="analysis-heading">Analysis</h3>
             <p id="analysis-summary"></p>
             <div id="hypotheses"></div>
             <h4>Unknowns</h4>
@@ -92,7 +93,8 @@
           headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
         });
         if (!response.ok) {
-          throw new Error(`API request failed (${response.status}).`);
+          const problem = await response.json().catch(() => ({}));
+          throw new Error(problem.message || problem.error || `API request failed (${response.status}).`);
         }
         return response.status === 204 ? null : response.json();
       }
@@ -132,6 +134,7 @@
         const section = document.querySelector("#analysis");
         section.hidden = !item;
         if (!item) return;
+        document.querySelector("#analysis-heading").textContent = item.provider === "fixture" ? "Sample analysis" : `AI analysis · ${item.provider} / ${item.model}`;
         document.querySelector("#analysis-summary").textContent = item.result.summary;
         const hypotheses = document.querySelector("#hypotheses");
         hypotheses.replaceChildren();
@@ -236,6 +239,7 @@
             },
             cacheLocation: "memory"
           });
+          document.querySelector("#analyze-ai").hidden = !config.aiEnabled;
           if (window.location.search.includes("code=") && window.location.search.includes("state=")) {
             await authClient.handleRedirectCallback();
             window.history.replaceState({}, document.title, window.location.pathname);
@@ -262,7 +266,11 @@
         try { const data = await api(`/api/incidents/${selectedIncident.id}/evidence`, { method: "POST" }); renderEvidence(data.evidence); message.textContent = `Collected ${data.count} fixture records.`; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze").addEventListener("click", async () => {
-        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST" }); renderAnalysis(item); message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
+      });
+      document.querySelector("#analyze-ai").addEventListener("click", async () => {
+        if (!window.confirm("AI analysis sends the incident description and selected evidence excerpts to Gemini. Use synthetic or redacted logs. Continue?")) return;
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); message.textContent = `AI analysis from ${item.provider} / ${item.model}. Verify each cited log.`; } catch (error) { showError(error); }
       });
       document.querySelector("#helpful").addEventListener("click", () => saveFeedback("helpful"));
       document.querySelector("#correction").addEventListener("click", () => saveFeedback("needs_correction"));

@@ -15,6 +15,8 @@ Set these environment variables before starting the service:
 - `AUTH0_DOMAIN` (required; your Auth0 tenant domain)
 - `AUTH0_CLIENT_ID` (required; the Auth0 SPA application's public client ID)
 - `AUTH0_AUDIENCE` (required; your Auth0 API identifier)
+- `GEMINI_API_KEY` (optional; enables explicit AI analysis)
+- `GEMINI_MODEL` (required when `GEMINI_API_KEY` is set; use your selected model name)
 - `HTTP_ADDR` (default `:8080`)
 - `APP_ENV` (default `development`)
 
@@ -35,6 +37,8 @@ Incident creation requires a title, description, service, severity (`low`, `medi
 ### Fixture investigation API
 
 After signing in, call `POST /api/demo/seed` to create the two sample incidents in your own account. For a selected fixture incident, call `POST /api/incidents/{id}/evidence`, then `POST /api/incidents/{id}/analyze`. The analysis is deterministic and labeled with provider `fixture`; cited evidence IDs point to saved evidence records. Read evidence and the latest analysis with `GET /api/incidents/{id}/evidence` and `GET /api/incidents/{id}/analyses/latest`. Submit feedback to `POST /api/analyses/{analysisId}/feedback` with `{"rating":"helpful"}` or `{"rating":"needs_correction","note":"..."}`. `POST /api/demo/reset` deletes and recreates only your seeded fixture incidents and their evidence, analyses, and feedback.
+
+For AI analysis, configure `GEMINI_API_KEY` and `GEMINI_MODEL` in the server environment. The key is used only by Go. The AI button asks before sending the incident and bounded, redacted evidence excerpts to Gemini. Generated evidence citations are checked against stored IDs before saving. Each user is limited to five AI requests per minute. AI errors do not replace sample output; the sample button remains available.
 
 ### Phase 2 checkpoint
 

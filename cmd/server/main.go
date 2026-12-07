@@ -83,8 +83,9 @@ func run(logger *slog.Logger) error {
 		analysis.NewRepository(db.Database),
 		feedback.NewRepository(db.Database),
 		geminiAnalyzer(cfg),
-		cfg.GeminiModel,
+		cfg.AIModel,
 		lokiSource,
+		investigation.NewAIUsageStore(db.Database),
 	)
 	if err != nil {
 		return fmt.Errorf("load bundled investigation fixtures: %w", err)
@@ -127,7 +128,7 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 			"domain":        cfg.Auth0Domain,
 			"clientId":      cfg.Auth0ClientID,
 			"audience":      cfg.Auth0Audience,
-			"aiEnabled":     cfg.GeminiAPIKey != "" && cfg.GeminiModel != "",
+			"aiEnabled":     cfg.AIAPIKey != "" && cfg.AIModel != "",
 			"lokiEnabled":   cfg.LokiURL != "",
 			"lokiPublicUrl": cfg.LokiPublicURL,
 		})
@@ -158,8 +159,8 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 }
 
 func geminiAnalyzer(cfg config.Config) analysis.Analyzer {
-	if cfg.GeminiAPIKey == "" || cfg.GeminiModel == "" {
+	if cfg.AIAPIKey == "" || cfg.AIModel == "" {
 		return nil
 	}
-	return analysis.NewGemini(cfg.GeminiAPIKey, cfg.GeminiModel)
+	return analysis.NewGemini(cfg.AIAPIKey, cfg.AIModel)
 }

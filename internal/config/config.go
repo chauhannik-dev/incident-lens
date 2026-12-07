@@ -14,8 +14,8 @@ type Config struct {
 	Auth0Domain   string
 	Auth0ClientID string
 	Auth0Audience string
-	GeminiAPIKey  string
-	GeminiModel   string
+	AIAPIKey      string
+	AIModel       string
 	LokiURL       string
 	LokiPublicURL string
 	LokiUser      string
@@ -32,8 +32,8 @@ func Load() (Config, error) {
 		Auth0Domain:   strings.TrimSpace(os.Getenv("AUTH0_DOMAIN")),
 		Auth0ClientID: strings.TrimSpace(os.Getenv("AUTH0_CLIENT_ID")),
 		Auth0Audience: strings.TrimSpace(os.Getenv("AUTH0_AUDIENCE")),
-		GeminiAPIKey:  strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		GeminiModel:   strings.TrimSpace(os.Getenv("GEMINI_MODEL")),
+		AIAPIKey:      strings.TrimSpace(os.Getenv("AI_API_KEY")),
+		AIModel:       strings.TrimSpace(os.Getenv("AI_MODEL")),
 		LokiURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("LOKI_URL")), "/"),
 		LokiPublicURL: strings.TrimRight(strings.TrimSpace(os.Getenv("LOKI_PUBLIC_URL")), "/"),
 		LokiUser:      strings.TrimSpace(os.Getenv("LOKI_USER")),
@@ -51,8 +51,8 @@ func Load() (Config, error) {
 	if cfg.Auth0Domain == "" || cfg.Auth0ClientID == "" || cfg.Auth0Audience == "" {
 		return Config{}, fmt.Errorf("AUTH0_DOMAIN, AUTH0_CLIENT_ID, and AUTH0_AUDIENCE must not be empty")
 	}
-	if cfg.GeminiAPIKey != "" && cfg.GeminiModel == "" {
-		return Config{}, fmt.Errorf("GEMINI_MODEL must not be empty when GEMINI_API_KEY is configured")
+	if cfg.AIAPIKey != "" && cfg.AIModel == "" {
+		return Config{}, fmt.Errorf("AI_MODEL must not be empty when AI_API_KEY is configured")
 	}
 	if (cfg.LokiUser == "") != (cfg.LokiAPIKey == "") {
 		return Config{}, fmt.Errorf("LOKI_USER and LOKI_API_KEY must either both be set or both be empty")

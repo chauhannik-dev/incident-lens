@@ -228,7 +228,7 @@
         const section = document.querySelector("#analysis");
         section.hidden = !item;
         if (!item) return;
-        document.querySelector("#analysis-heading").textContent = item.provider === "fixture" ? "SAMPLE ANALYSIS" : `AI ANALYSIS · ${item.provider} / ${item.model}`;
+        document.querySelector("#analysis-heading").textContent = item.provider === "fixture" ? "SAMPLE ANALYSIS" : "AI ANALYSIS";
         document.querySelector("#analysis-summary").textContent = item.result.summary;
         const hypotheses = document.querySelector("#hypotheses");
         hypotheses.replaceChildren();
@@ -401,8 +401,8 @@
         try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze-ai").addEventListener("click", async () => {
-        if (!window.confirm("AI analysis sends the incident description and selected evidence excerpts to Gemini. Use synthetic or redacted logs. Continue?")) return;
-        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = `AI analysis from ${item.provider} / ${item.model}. Verify each cited log.`; } catch (error) { showError(error); }
+        if (!window.confirm("AI analysis sends the incident description and selected evidence excerpts to the configured analysis service. Use synthetic or redacted logs. Continue?")) return;
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = "AI analysis complete. Verify each cited log."; } catch (error) { showError(error); }
       });
       document.querySelector("#helpful").addEventListener("click", () => saveFeedback("helpful"));
       document.querySelector("#correction").addEventListener("click", () => saveFeedback("needs_correction"));

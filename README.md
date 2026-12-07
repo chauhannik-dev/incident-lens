@@ -4,9 +4,9 @@ Incident Lens is a human-reviewed incident investigation assistant. It helps an 
 
 ## What it demonstrates
 
-- Fixture-first investigations that work without Gemini or Loki credentials.
+- Fixture-first investigations that work without external service credentials.
 - Deterministic **Sample analysis** for a repeatable demo.
-- Optional **AI analysis** through a Go backend adapter for Gemini.
+- Optional **AI analysis** through a server-side analysis adapter.
 - Optional read-only evidence collection from Grafana Loki.
 - Evidence-backed hypotheses with citations that resolve to stored records.
 - Auth0 sign-in and owner-scoped MongoDB records.
@@ -36,10 +36,10 @@ flowchart LR
     API --> DB[(MongoDB Atlas)]
     API --> Fixtures[Bundled fixtures]
     API --> Loki[Optional Loki query]
-    API --> Gemini[Optional Gemini API]
+    API --> AI[Optional AI service]
 ```
 
-The application is intentionally a single Go service. The browser talks to the API, never directly to MongoDB, Loki, or Gemini. MongoDB stores incidents, evidence, analyses, feedback, and user profiles. The authenticated Auth0 subject is used to scope every user-owned query and mutation.
+The application is intentionally a single Go service. The browser talks to the API, never directly to MongoDB, Loki, or the AI service. MongoDB stores incidents, evidence, analyses, feedback, and user profiles. The authenticated Auth0 subject is used to scope every user-owned query and mutation.
 
 ## Investigation flow
 
@@ -59,7 +59,7 @@ Sample analysis is deterministic and labeled as sample output. AI failures prese
 | Backend | Go 1.26+, Gin | HTTP API and application services |
 | Persistence | MongoDB Atlas | Incidents, evidence, analyses, feedback, and profiles |
 | Authentication | Auth0 Universal Login | Google sign-in, PKCE, and JWT validation |
-| AI provider | Gemini Developer API | Optional structured investigation analysis |
+| AI provider | Configured AI service | Optional structured investigation analysis |
 | Telemetry source | Grafana Loki | Optional bounded, read-only log queries |
 | Frontend | Static HTML/CSS/JavaScript | Incident queue and investigation UI |
 | Deployment | Docker, Render Blueprint | Local container and single-service hosting |
@@ -72,7 +72,7 @@ incident-lens/
 │   ├── server/                 # Application entry point and web assets
 │   └── check-phase2/           # Atlas CRUD and owner-isolation checkpoint
 ├── internal/
-│   ├── analysis/               # Analysis model, repository, and Gemini adapter
+│   ├── analysis/               # Analysis model, repository, and AI adapter
 │   ├── auth/                   # Auth0 JWT middleware
 │   ├── config/                 # Environment-backed configuration
 │   ├── evidence/               # Evidence model and repository
@@ -104,7 +104,7 @@ For the fastest fixture-only demo:
 4. Open <http://localhost:8080>, sign in, and choose **Load demo incidents**.
 5. Open an incident, choose **Collect evidence**, then run **Sample analysis**.
 
-Gemini and Loki are optional for this quickstart. The bundled fixtures and deterministic sample analysis are enough to complete the demo.
+AI analysis and Loki are optional for this quickstart. The bundled fixtures and deterministic sample analysis are enough to complete the demo.
 
 ## Run locally
 
@@ -139,8 +139,8 @@ Set these variables locally or in the hosting provider. Never commit `.env` or p
 | `AUTH0_DOMAIN` | Yes | — | Auth0 tenant domain, without a path |
 | `AUTH0_CLIENT_ID` | Yes | — | Public Auth0 SPA client ID |
 | `AUTH0_AUDIENCE` | Yes | — | Auth0 API identifier |
-| `GEMINI_API_KEY` | No | — | Enables AI analysis |
-| `GEMINI_MODEL` | With Gemini | — | Model name used by the backend |
+| `AI_API_KEY` | No | — | Enables AI analysis |
+| `AI_MODEL` | With AI analysis | — | Model selected by the backend |
 | `LOKI_URL` | No | — | Trusted Loki base URL |
 | `LOKI_USER` / `LOKI_API_KEY` | Together, optional | — | Loki Basic Auth credentials |
 | `HTTP_ADDR` | No | `:8080` | HTTP bind address |
@@ -160,7 +160,7 @@ The complete fixture demo takes about 3–5 minutes:
 5. Open the ambiguous queue incident and note its unknowns and lower-confidence hypothesis.
 6. Submit feedback, then use **Reset demo incidents** if you want to repeat the walkthrough.
 
-See [DEMO.md](DEMO.md) for the hosted-demo checklist and optional Gemini/Loki steps.
+See [DEMO.md](DEMO.md) for the hosted-demo checklist and optional AI/Loki steps.
 
 ### Optional Loki demo
 
@@ -171,7 +171,7 @@ cd ../incident-lens-demo-generator
 docker compose up --build -d
 ```
 
-It provides Grafana at <http://localhost:3001> and Loki at <http://localhost:3101>. In Incident Lens, choose **Live Loki**, use a known service such as `checkout-api` or `ledger-api`, collect evidence, and then run AI analysis if Gemini is configured. The integration queries only the configured Loki host, selected service, and incident time range.
+It provides Grafana at <http://localhost:3001> and Loki at <http://localhost:3101>. In Incident Lens, choose **Live Loki**, use a known service such as `checkout-api` or `ledger-api`, collect evidence, and then run AI analysis if it is configured. The integration queries only the configured Loki host, selected service, and incident time range.
 
 ## API reference
 
@@ -200,7 +200,7 @@ The repository includes a Dockerfile and `render.yaml` Blueprint for one Go web 
 
 1. Create a Render Blueprint from this repository.
 2. Provide `MONGODB_URI`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_AUDIENCE` when prompted.
-3. Leave Gemini and Loki variables empty for the fixture-first deployment.
+3. Leave the optional AI and Loki variables empty for the fixture-first deployment.
 4. After Render supplies an HTTPS URL, add that exact URL to the Auth0 callback, logout, and web-origin settings.
 5. Verify `/api/health`, sign in, and load the fixture incidents.
 
@@ -208,10 +208,18 @@ Atlas must allow the Render service to connect, and the database user should be 
 
 ## Security and limitations
 
-- Gemini and Loki credentials are server-side only; the browser never receives them.
+- AI and Loki credentials are server-side only; the browser never receives them.
 - AI requests require an explicit user action and use bounded, redacted evidence excerpts.
 - Loki is read-only, limited to 50 records, 1,000 characters per excerpt, a 24-hour maximum window, a 10-second timeout, and a 2 MiB response cap.
-- Gemini requests are rate-limited to five per minute per user. Provider errors remain visible and do not replace saved evidence.
 - Auth0 subjects scope every incident, evidence, analysis, and feedback query.
 - Fixture logs are synthetic. Do not send production or sensitive logs to a free-tier model.
 - This is a learning/demo application, not a production incident-management or remediation system.
+
+## AI analysis rules
+
+- Analysis must be explicitly requested by the signed-in user.
+- Only one AI analysis may run at a time for each user.
+- At most two AI analyses run concurrently across the service instance.
+- Each authenticated user may start three AI analysis attempts per UTC calendar day. The count is stored in MongoDB and survives restarts.
+- Failed AI attempts count toward the daily limit. A new UTC calendar day starts a new allowance.
+- AI service errors remain visible and do not replace saved evidence.

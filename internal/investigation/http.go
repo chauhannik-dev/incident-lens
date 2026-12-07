@@ -121,24 +121,28 @@ func writeInvestigationError(c *gin.Context, err error) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "LOKI_NOT_CONFIGURED", "message": "Live Loki collection is not configured. Choose Fixture mode or configure Loki on the server."})
 	case errors.Is(err, ErrLokiQueryFailed):
 		c.JSON(http.StatusBadGateway, gin.H{"code": "LOKI_QUERY_FAILED", "message": err.Error()})
-	case errors.Is(err, ErrAIRateLimited):
-		c.JSON(http.StatusTooManyRequests, gin.H{"code": "USER_MODEL_RATE_LIMITED", "message": err.Error()})
+	case errors.Is(err, ErrAIDailyLimit):
+		c.JSON(http.StatusTooManyRequests, gin.H{"code": "AI_DAILY_LIMIT_REACHED", "message": err.Error()})
+	case errors.Is(err, ErrAIActive):
+		c.JSON(http.StatusConflict, gin.H{"code": "AI_ANALYSIS_ACTIVE", "message": err.Error()})
+	case errors.Is(err, ErrAIBusy):
+		c.JSON(http.StatusTooManyRequests, gin.H{"code": "AI_SERVICE_BUSY", "message": err.Error()})
 	case errors.Is(err, analysis.ErrModelQuota):
-		c.JSON(http.StatusTooManyRequests, gin.H{"code": analysis.ErrModelQuota.Error(), "message": "Gemini quota or rate limit reached. Your evidence is saved; Sample analysis remains available."})
+		c.JSON(http.StatusTooManyRequests, gin.H{"code": analysis.ErrModelQuota.Error(), "message": "The AI service quota or rate limit was reached. Your evidence is saved; Sample analysis remains available."})
 	case errors.Is(err, analysis.ErrModelBilling):
-		c.JSON(http.StatusPaymentRequired, gin.H{"code": analysis.ErrModelBilling.Error(), "message": "Gemini billing or prepaid balance needs attention. Your evidence is saved; Sample analysis remains available."})
+		c.JSON(http.StatusPaymentRequired, gin.H{"code": analysis.ErrModelBilling.Error(), "message": "The AI service billing or prepaid balance needs attention. Your evidence is saved; Sample analysis remains available."})
 	case errors.Is(err, analysis.ErrModelInvalidKey):
-		c.JSON(http.StatusBadGateway, gin.H{"code": analysis.ErrModelInvalidKey.Error(), "message": "Gemini rejected the configured API key. Your evidence is saved; Sample analysis remains available."})
+		c.JSON(http.StatusBadGateway, gin.H{"code": analysis.ErrModelInvalidKey.Error(), "message": "The AI service rejected its configured credentials. Your evidence is saved; Sample analysis remains available."})
 	case errors.Is(err, analysis.ErrModelTimeout):
-		c.JSON(http.StatusGatewayTimeout, gin.H{"code": analysis.ErrModelTimeout.Error(), "message": "Gemini timed out. Your evidence is saved; Sample analysis remains available."})
+		c.JSON(http.StatusGatewayTimeout, gin.H{"code": analysis.ErrModelTimeout.Error(), "message": "The AI service timed out. Your evidence is saved; Sample analysis remains available."})
 	case errors.Is(err, analysis.ErrModelUnavailable):
-		c.JSON(http.StatusServiceUnavailable, gin.H{"code": analysis.ErrModelUnavailable.Error(), "message": "Gemini is temporarily unavailable. Your evidence is saved; Sample analysis remains available."})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"code": analysis.ErrModelUnavailable.Error(), "message": "The AI service is temporarily unavailable. Your evidence is saved; Sample analysis remains available."})
 	case errors.Is(err, analysis.ErrModelRefused):
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"code": analysis.ErrModelRefused.Error(), "message": "Gemini did not provide an analysis for this evidence."})
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"code": analysis.ErrModelRefused.Error(), "message": "The AI service did not provide an analysis for this evidence."})
 	case errors.Is(err, analysis.ErrModelNotConfigured):
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": analysis.ErrModelNotConfigured.Error(), "message": "AI analysis is not configured. Sample analysis remains available."})
 	case errors.Is(err, analysis.ErrModelMalformed), errors.Is(err, analysis.ErrModelBadCitation), errors.Is(err, analysis.ErrModelRejected):
-		c.JSON(http.StatusBadGateway, gin.H{"code": "MODEL_RESPONSE_INVALID", "message": "Gemini returned an unusable response. Your evidence is saved; Sample analysis remains available."})
+		c.JSON(http.StatusBadGateway, gin.H{"code": "MODEL_RESPONSE_INVALID", "message": "The AI service returned an unusable response. Your evidence is saved; Sample analysis remains available."})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "investigation operation failed"})
 	}

@@ -43,6 +43,11 @@ func (m *Mongo) EnsureIndexes(ctx context.Context) error {
 			},
 		},
 		{
+			collection: "ai_usage",
+			name:       "owner_day_unique",
+			keys:       bson.D{{Key: "auth0_sub", Value: 1}, {Key: "day", Value: 1}},
+		},
+		{
 			collection: "feedback",
 			name:       "owner_incident_created_at",
 			keys: bson.D{

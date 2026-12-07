@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -25,7 +24,9 @@ var (
 	ErrEvidenceUnavailable = errors.New("collect evidence before requesting an analysis")
 	ErrInvalidAnalysisMode = errors.New("analysis mode must be sample or ai")
 	ErrSampleUnavailable   = errors.New("sample analysis is available only for fixture incidents")
-	ErrAIRateLimited       = errors.New("AI analysis is limited to five requests per user per minute")
+	ErrAIDailyLimit        = errors.New("AI analysis is limited to three attempts per user per UTC day")
+	ErrAIActive            = errors.New("an AI analysis is already active for this user")
+	ErrAIBusy              = errors.New("AI analysis is currently busy; try again shortly")
 )
 
 type IncidentStore interface {
@@ -54,6 +55,11 @@ type FeedbackStore interface {
 	DeleteByIncident(context.Context, string, bson.ObjectID) error
 }
 
+type AIUsageStore interface {
+	Reserve(context.Context, string, time.Time) (string, error)
+	Release(context.Context, string, time.Time, string) error
+}
+
 type Service struct {
 	incidents IncidentStore
 	evidence  EvidenceStore
@@ -63,16 +69,16 @@ type Service struct {
 	model     analysis.Analyzer
 	modelName string
 	loki      *LokiSource
-	modelMu   sync.Mutex
-	aiCalls   map[string][]time.Time
+	aiSlots   chan struct{}
+	usage     AIUsageStore
 }
 
-func New(incidentStore IncidentStore, evidenceStore EvidenceStore, analysisStore AnalysisStore, feedbackStore FeedbackStore, model analysis.Analyzer, modelName string, loki *LokiSource) (*Service, error) {
+func New(incidentStore IncidentStore, evidenceStore EvidenceStore, analysisStore AnalysisStore, feedbackStore FeedbackStore, model analysis.Analyzer, modelName string, loki *LokiSource, usage AIUsageStore) (*Service, error) {
 	scenarios, err := fixtures.Load()
 	if err != nil {
 		return nil, err
 	}
-	return &Service{incidents: incidentStore, evidence: evidenceStore, analyses: analysisStore, feedback: feedbackStore, scenarios: scenarios, model: model, modelName: modelName, loki: loki, aiCalls: make(map[string][]time.Time)}, nil
+	return &Service{incidents: incidentStore, evidence: evidenceStore, analyses: analysisStore, feedback: feedbackStore, scenarios: scenarios, model: model, modelName: modelName, loki: loki, usage: usage, aiSlots: make(chan struct{}, 2)}, nil
 }
 
 func (s *Service) Seed(ctx context.Context, owner string) ([]incidents.Incident, error) {
@@ -192,8 +198,19 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 		if s.model == nil {
 			return analysis.Analysis{}, analysis.ErrModelNotConfigured
 		}
-		if !s.allowAI(owner) {
-			return analysis.Analysis{}, ErrAIRateLimited
+		select {
+		case s.aiSlots <- struct{}{}:
+			defer func() { <-s.aiSlots }()
+		default:
+			return analysis.Analysis{}, ErrAIBusy
+		}
+		reservation := ""
+		if s.usage != nil {
+			reservation, err = s.usage.Reserve(ctx, owner, time.Now().UTC())
+			if err != nil {
+				return analysis.Analysis{}, err
+			}
+			defer func() { _ = s.usage.Release(context.Background(), owner, time.Now().UTC(), reservation) }()
 		}
 		started := time.Now()
 		result, inputTokens, outputTokens, err := s.model.Analyze(ctx, incident, items)
@@ -201,7 +218,7 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 			return analysis.Analysis{}, err
 		}
 		return s.analyses.Create(ctx, owner, analysis.Analysis{
-			IncidentID: incidentID, Provider: "gemini", Model: s.modelName,
+			IncidentID: incidentID, Provider: "ai",
 			Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
 			LatencyMillis: time.Since(started).Milliseconds(), InputTokens: inputTokens, OutputTokens: outputTokens,
 		})
@@ -235,31 +252,6 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 		IncidentID: incidentID, Provider: "fixture", Model: "deterministic-sample",
 		Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
 	})
-}
-
-func (s *Service) allowAI(owner string) bool {
-	now := time.Now()
-	cutoff := now.Add(-time.Minute)
-	s.modelMu.Lock()
-	defer s.modelMu.Unlock()
-	for user, calls := range s.aiCalls {
-		retained := calls[:0]
-		for _, calledAt := range calls {
-			if calledAt.After(cutoff) {
-				retained = append(retained, calledAt)
-			}
-		}
-		if len(retained) == 0 {
-			delete(s.aiCalls, user)
-		} else {
-			s.aiCalls[user] = retained
-		}
-	}
-	if len(s.aiCalls[owner]) >= 5 {
-		return false
-	}
-	s.aiCalls[owner] = append(s.aiCalls[owner], now)
-	return true
 }
 
 func (s *Service) ListEvidence(ctx context.Context, owner string, incidentID bson.ObjectID) ([]evidence.Evidence, error) {

@@ -16,9 +16,9 @@ services:
         sync: false
       - key: AUTH0_AUDIENCE
         sync: false
-      - key: GEMINI_API_KEY
+      - key: AI_API_KEY
         value: ""
-      - key: GEMINI_MODEL
+      - key: AI_MODEL
         value: ""
       - key: LOKI_URL
         value: ""

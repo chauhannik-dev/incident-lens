@@ -25,7 +25,6 @@ Incident Lens is a human-reviewed incident investigation assistant. It helps an 
 - [API reference](#api-reference)
 - [Deploy on Render](#deploy-on-render)
 - [Security and limitations](#security-and-limitations)
-- [Learning checkpoints](#learning-checkpoints)
 
 ## Architecture
 
@@ -216,15 +215,3 @@ Atlas must allow the Render service to connect, and the database user should be 
 - Auth0 subjects scope every incident, evidence, analysis, and feedback query.
 - Fixture logs are synthetic. Do not send production or sensitive logs to a free-tier model.
 - This is a learning/demo application, not a production incident-management or remediation system.
-
-## Learning checkpoints
-
-The project is implemented phase by phase. The current repository includes a Phase 2 verification command:
-
-```sh
-go run ./cmd/check-phase2
-```
-
-With `MONGODB_URI` configured, it checks incident CRUD and cross-owner isolation, then removes its temporary record. Keep connection strings and access tokens out of source control and chat.
-
-See [REQUIREMENTS.md](REQUIREMENTS.md) for the product decisions, acceptance checklist, and full phase plan.

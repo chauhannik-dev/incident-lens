@@ -32,16 +32,17 @@
       h3 { font-size:1rem; margin-bottom:8px; }
       .subheading { margin:0; color:var(--muted); }
       .status-line { min-height:24px; margin:0 0 22px; color:var(--muted); font-size:.88rem; }
-      .dashboard { display:grid; grid-template-columns:minmax(270px, .78fr) minmax(0,2fr); gap:18px; align-items:start; }
+      .dashboard { display:grid; gap:18px; align-items:start; }
       .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
       .queue-panel { padding:20px; }
       .panel-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
       .panel-heading h2 { margin:0; }
       .count { color:var(--muted); font-size:.78rem; }
-      .queue-tools { display:grid; gap:9px; margin-bottom:14px; }
-      .queue-tools button { width:100%; text-align:left; }
-      #incidents { display:grid; gap:8px; padding:0; margin:0; list-style:none; }
-      #incidents li > button { width:100%; text-align:left; padding:12px; background:var(--panel-soft); }
+      .queue-tools { display:flex; gap:9px; margin-bottom:14px; flex-wrap:wrap; }
+      .queue-tools button { text-align:left; }
+      #incidents { display:flex; gap:8px; padding:0 0 6px; margin:0; list-style:none; overflow-x:auto; }
+      #incidents li { flex:0 0 min(260px,75vw); }
+      #incidents li > button { width:100%; height:100%; text-align:left; padding:12px; background:var(--panel-soft); }
       #incidents li > button[aria-current="true"] { border-color:var(--accent); background:var(--accent-soft); }
       .incident-row-title { display:block; font-weight:650; margin-bottom:5px; }
       .incident-row-meta { display:block; color:var(--muted); font-size:.78rem; }
@@ -63,10 +64,17 @@
       .meta-pills { display:flex; flex-wrap:wrap; gap:7px; }
       .pill { display:inline-flex; align-items:center; padding:4px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:.75rem; }
       .incident-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
-      .detail-grid { display:grid; grid-template-columns:1fr 1fr; }
+      .detail-grid { display:grid; }
       .detail-section { padding:21px 24px; min-width:0; }
-      .detail-section + .detail-section { border-left:1px solid var(--line); }
-      .detail-section.full { grid-column:1/-1; border-top:1px solid var(--line); border-left:0; }
+      .analysis-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(240px,1fr); gap:18px; }
+      .analysis-layout > section { min-width:0; }
+      .analysis-side { display:grid; align-content:start; gap:16px; }
+      .analysis-side > div { padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--panel-soft); }
+      .analysis-side h4 { margin-bottom:8px; }
+      #evidence-panel { border-top:1px solid var(--line); }
+      #evidence-panel summary { cursor:pointer; padding:18px 24px; font-weight:650; }
+      #evidence-panel .detail-section { padding-top:0; }
+      #evidence-panel #evidence { max-height:55vh; overflow:auto; }
       #evidence,#unknowns,#next-checks { padding-left:20px; color:var(--muted); }
       #evidence li { margin:.7rem 0; }
       pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--panel-soft); color:var(--text); padding:12px; border:1px solid var(--line); border-radius:9px; font-size:.82rem; }
@@ -77,8 +85,8 @@
       #signed-out { max-width:520px; margin:12vh auto; padding:clamp(24px,6vw,52px); text-align:center; }
       #signed-out .brand-mark { margin:0 auto 18px; width:48px; height:48px; }
       #user { color:var(--muted); font-size:.85rem; margin:0; }
-      @media (max-width:850px) { .dashboard { grid-template-columns:1fr; } .queue-panel { order:2; } .workspace { order:1; } }
-      @media (max-width:560px) { .app-shell { padding:16px 14px 36px; } .topbar { align-items:flex-start; } .page-heading { align-items:flex-start; flex-direction:column; margin-top:26px; } .detail-grid,.form-grid { grid-template-columns:1fr; } .detail-section + .detail-section { border-left:0; border-top:1px solid var(--line); } label.wide,.detail-section.full { grid-column:auto; } .incident-header,.detail-section { padding:18px; } }
+      @media (max-width:850px) { .analysis-layout { grid-template-columns:1fr; } }
+      @media (max-width:560px) { .app-shell { padding:16px 14px 36px; } .topbar { align-items:flex-start; } .page-heading { align-items:flex-start; flex-direction:column; margin-top:26px; } .form-grid { grid-template-columns:1fr; } label.wide { grid-column:auto; } .incident-header,.detail-section { padding:18px; } }
     </style>
     <script src="https://cdn.auth0.com/js/auth0-spa-js/2.30/auth0-spa-js.production.js"></script>
   </head>
@@ -118,14 +126,14 @@
                 <label class="wide" id="loki-url-field" hidden>Loki URL<input name="loki_url" type="url" placeholder="http://localhost:3101"><small>Enter the Loki endpoint approved for this workspace.</small></label>
                 <label>Starts at<input name="startsAt" type="datetime-local" required></label>
                 <label>Ends at<input name="endsAt" type="datetime-local" required></label>
-                <p class="subheading wide" style="margin:0">Live Loki starts with the most recent 30 minutes. Adjust these times if the dashboard shows older logs.</p>
+                <p class="subheading wide" id="loki-time-help" hidden style="margin:0;grid-column:1/-1">Live Loki starts with the most recent 30 minutes. Adjust these times if the dashboard shows older logs.</p>
               </div><div class="button-row"><button class="primary" type="submit">Create incident</button></div>
             </form>
             <article id="details" class="panel" hidden>
               <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div></header>
               <div class="detail-grid">
-                <section id="analysis" class="detail-section" hidden><p class="eyebrow" id="analysis-heading">Analysis</p><h3 id="analysis-summary"></h3><div id="hypotheses"></div><h4>Unknowns</h4><ul id="unknowns"></ul><h4>Safe next checks</h4><ul id="next-checks"></ul><div class="button-row"><button id="helpful" class="secondary">Helpful</button><button id="correction" class="secondary">Needs correction</button></div></section>
-                <section class="detail-section"><p class="eyebrow">Collected signals</p><h3>Evidence</h3><ul id="evidence"></ul></section>
+                <section id="analysis" class="detail-section" hidden><p class="eyebrow" id="analysis-heading">Analysis</p><h3 id="analysis-summary"></h3><div class="analysis-layout"><section><div id="hypotheses"></div></section><section class="analysis-side"><div><h4>Unknowns</h4><ul id="unknowns"></ul></div><div><h4>Safe next checks</h4><ul id="next-checks"></ul></div><div class="button-row"><button id="helpful" class="secondary">Helpful</button><button id="correction" class="secondary">Needs correction</button></div></section></div></section>
+                <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
           </section>
@@ -200,6 +208,7 @@
       function renderEvidence(values) {
         const list = document.querySelector("#evidence");
         list.replaceChildren();
+        document.querySelector("#evidence-panel summary").textContent = `Collected evidence (${(values || []).length})`;
         for (const record of values || []) {
           const item = document.createElement("li");
           item.id = `evidence-${record.id}`;
@@ -236,6 +245,7 @@
             const link = document.createElement("a");
             link.href = `#evidence-${id}`;
             link.textContent = `${id} `;
+            link.addEventListener("click", () => { document.querySelector("#evidence-panel").open = true; });
             citations.append(link);
           }
           card.append(title, explanation, citations);
@@ -290,6 +300,7 @@
 
       async function selectIncident(incident) {
         selectedIncident = incident;
+        document.querySelector("#evidence-panel").open = false;
         document.querySelector("#welcome").hidden = true;
         document.querySelector("#create-incident").hidden = true;
         document.querySelector("#details").hidden = false;
@@ -377,14 +388,14 @@
         try { selectedIncident = null; renderAnalysis(null); document.querySelector("#details").hidden = true; await api("/api/demo/reset", { method: "POST" }); await loadIncidents(); message.textContent = "Your demo incidents were reset."; } catch (error) { showError(error); }
       });
       document.querySelector("#collect").addEventListener("click", async () => {
-        try { const data = await api(`/api/incidents/${selectedIncident.id}/evidence`, { method: "POST" }); renderEvidence(data.evidence); message.textContent = `Collected ${data.count} ${selectedIncident.source_mode === "loki" ? "Loki" : "fixture"} records.`; } catch (error) { showError(error); }
+        try { const data = await api(`/api/incidents/${selectedIncident.id}/evidence`, { method: "POST" }); renderEvidence(data.evidence); document.querySelector("#evidence-panel").open = true; message.textContent = `Collected ${data.count} ${selectedIncident.source_mode === "loki" ? "Loki" : "fixture"} records.`; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze").addEventListener("click", async () => {
-        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze-ai").addEventListener("click", async () => {
         if (!window.confirm("AI analysis sends the incident description and selected evidence excerpts to Gemini. Use synthetic or redacted logs. Continue?")) return;
-        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); message.textContent = `AI analysis from ${item.provider} / ${item.model}. Verify each cited log.`; } catch (error) { showError(error); }
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = `AI analysis from ${item.provider} / ${item.model}. Verify each cited log.`; } catch (error) { showError(error); }
       });
       document.querySelector("#helpful").addEventListener("click", () => saveFeedback("helpful"));
       document.querySelector("#correction").addEventListener("click", () => saveFeedback("needs_correction"));
@@ -416,11 +427,13 @@
         createForm.hidden = false;
         createForm.elements.loki_url.value = configuredLokiPublicUrl;
         document.querySelector("#loki-url-field").hidden = createForm.elements.source_mode.value !== "loki";
+        document.querySelector("#loki-time-help").hidden = createForm.elements.source_mode.value !== "loki";
         setDefaultIncidentWindow(createForm);
         document.querySelector('#create-incident input[name="title"]').focus();
       });
       document.querySelector("#source-mode").addEventListener("change", (event) => {
         document.querySelector("#loki-url-field").hidden = event.target.value !== "loki";
+        document.querySelector("#loki-time-help").hidden = event.target.value !== "loki";
         if (event.target.value === "loki") setDefaultIncidentWindow(document.querySelector("#create-incident"));
       });
       document.querySelector("#cancel-create").addEventListener("click", () => {

@@ -55,9 +55,14 @@ func run(logger *slog.Logger) error {
 	incidentRepository := incidents.NewRepository(db.Database)
 	indexCtx, cancelIndexes := context.WithTimeout(context.Background(), 10*time.Second)
 	err = incidentRepository.EnsureIndexes(indexCtx)
+	if err != nil {
+		cancelIndexes()
+		return errors.New("database setup failed; unable to prepare incident indexes")
+	}
+	err = db.EnsureIndexes(indexCtx)
 	cancelIndexes()
 	if err != nil {
-		return errors.New("database setup failed; unable to prepare incident indexes")
+		return errors.New("database setup failed; unable to prepare data indexes")
 	}
 
 	router := newRouter(cfg)

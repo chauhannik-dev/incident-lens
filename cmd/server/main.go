@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"incident-lens/internal/auth"
 	"incident-lens/internal/config"
 	"incident-lens/internal/incidents"
 	"incident-lens/internal/storage"
@@ -38,6 +39,10 @@ func run(logger *slog.Logger) error {
 
 	if cfg.Environment == "production" {
 		gin.SetMode(gin.ReleaseMode)
+	}
+	authenticate, err := auth.NewMiddleware(cfg.Auth0Domain, cfg.Auth0Audience)
+	if err != nil {
+		return fmt.Errorf("invalid Auth0 configuration: %w", err)
 	}
 	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 10*time.Second)
 	db, err := storage.Connect(startupCtx, cfg.MongoURI, cfg.MongoDB)
@@ -65,7 +70,7 @@ func run(logger *slog.Logger) error {
 		return errors.New("database setup failed; unable to prepare data indexes")
 	}
 
-	router := newRouter(cfg)
+	router := newRouter(cfg, incidentRepository, authenticate)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,
@@ -94,7 +99,7 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
-func newRouter(cfg config.Config) *gin.Engine {
+func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gin.HandlerFunc) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
@@ -104,6 +109,10 @@ func newRouter(cfg config.Config) *gin.Engine {
 			"environment": cfg.Environment,
 			"mode":        "fixture-only",
 		})
+	})
+	incidents.RegisterRoutes(router, incidentStore, authenticate)
+	router.GET("/api/auth/me", authenticate, func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"sub": auth.OwnerSub(c)})
 	})
 
 	staticFS, err := fs.Sub(webFiles, "web")

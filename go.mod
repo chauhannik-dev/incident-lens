@@ -3,6 +3,7 @@ module incident-lens
 go 1.26
 
 require (
+	github.com/auth0/go-jwt-middleware/v2 v2.3.1
 	github.com/gin-gonic/gin v1.11.0
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 )
@@ -43,4 +44,5 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 	golang.org/x/tools v0.48.0 // indirect
 	google.golang.org/protobuf v1.36.9 // indirect
+	gopkg.in/go-jose/go-jose.v2 v2.6.3 // indirect
 )

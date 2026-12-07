@@ -6,13 +6,13 @@ services:
       - .env
     environment:
       HTTP_ADDR: ":8080"
-      LOKI_URL: http://incident-lens-local-loki:3100
+      LOKI_URL: http://loki:3100
     ports:
       - "127.0.0.1:8080:8080"
     networks:
-      - incident-lens-local
+      - incident-lens-demo
     restart: unless-stopped
 
 networks:
-  incident-lens-local:
+  incident-lens-demo:
     external: true

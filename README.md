@@ -51,21 +51,22 @@ The Loki URL is operator configuration and should point to a trusted HTTPS endpo
 
 #### Local Loki demo
 
-For a local real-source demonstration, start the bundled Loki, Grafana, synthetic checkout log generator, and Incident Lens app:
+For a local real-source demonstration, start the standalone demo stack from the sibling repository first:
 
 ```sh
-docker compose -f docker-compose.loki.yml -f docker-compose.local-app.yml up -d --build
+cd ../incident-lens-demo-generator
+docker compose up --build -d
 ```
 
-The app reads its local server configuration from the ignored `.env` file; Compose passes those settings into the container without printing them. The local-app Compose file overrides `LOKI_URL` to use the local Loki container and binds the app only to `127.0.0.1:8080`. Grafana is available at <http://localhost:3000>.
+This separate repository runs Loki, Grafana, and the synthetic log generator. Grafana is available at <http://localhost:3001> and Loki at <http://localhost:3101>. Its Compose network is shared with the Incident Lens local-app Compose setup, which points the app at `http://loki:3100` and binds the app only to `127.0.0.1:8080`. The app reads its local server configuration from the ignored `.env` file; Compose passes those settings into the container without printing them.
 
-The generator runs in the local `incident-lens-log-generator` Docker container defined in `docker-compose.loki.yml`; it is not hosted externally. It sends about one structured log every two seconds to the local Loki container, rotating through three synthetic production-style incidents after deployment `2026.12.07-rc2`: checkout failures from payment database pool saturation, inventory delays from Redis timeouts and slow database fallback, and token issuance failures from identity database pool saturation. Latencies and saturation values vary between events, each event gets a unique request ID, and the deployment event is sent once per generator start. A rough estimate from the current log-line sizes and send rate is around 0.3 GB/month if left running continuously; this is an estimate and excludes platform-specific accounting overhead.
+The generator is maintained as a separate repository in the sibling folder `../incident-lens-demo-generator` and runs as the local `incident-lens-log-generator` Docker container defined in `docker-compose.loki.yml`; it is not part of the Incident Lens app or hosted externally. Clone or place that repository next to Incident Lens before starting this stack. The generator sends about one structured log every two seconds to the local Loki container, rotating through three synthetic production-style incidents after deployment `2026.12.07-rc2`: checkout failures from payment database pool saturation, inventory delays from Redis timeouts and slow database fallback, and token issuance failures from identity database pool saturation. Latencies and saturation values vary between events, each event gets a unique request ID, and the deployment event is sent once per generator start. A rough estimate from the current log-line sizes and send rate is around 0.3 GB/month if left running continuously; this is an estimate and excludes platform-specific accounting overhead.
 
 Grafana provisions three dashboards automatically: **Checkout API — Payment Database Saturation**, **Inventory API — Redis Cache Degradation**, and **Identity API — Token Issuance Degradation**. Each dashboard puts error rates and a rolling p95 operation latency estimate next to the relevant dependency signals and log timeline. These demo latency series are calculated from `duration_ms` values in the synthetic Loki logs; they are intended to add debugging context, rather than represent an independently scraped Prometheus metrics service. In Grafana Explore, inspect a service with `{service_name="checkout-api", environment="demo"}`, `{service_name="inventory-api", environment="demo"}`, or `{service_name="identity-api", environment="demo"}`.
 
 In Incident Lens, sign in at <http://localhost:8080> and create an incident with source **Live Loki**, choose one of `checkout-api`, `inventory-api`, or `identity-api`, set a 15-minute time range, and describe the symptoms shown by its dashboard. Collect evidence, then choose **Run AI analysis**. This sends the bounded synthetic evidence to the configured Gemini model. The AI button appears only when both `GEMINI_API_KEY` and `GEMINI_MODEL` are configured in the app container.
 
-This stack is for local learning only: Grafana anonymous access is enabled and should not be exposed to the internet. Stop it with `docker compose -f docker-compose.loki.yml -f docker-compose.local-app.yml down`; add `-v` only if you also want to delete its stored Loki data.
+This stack is for local learning only: Grafana anonymous access is enabled and should not be exposed to the internet. From `../incident-lens-demo-generator`, stop it with `docker compose down`; add `-v` only if you also want to delete its stored Loki data.
 
 ### Deploy on Render
 

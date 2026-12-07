@@ -1,5 +1,9 @@
+import copy
 import json
+import os
+import random
 import time
+import uuid
 import urllib.request
 
 
@@ -49,6 +53,20 @@ scenarios = [
 
 def push(service, event):
     timestamp = str(time.time_ns())
+    event = copy.deepcopy(event)
+    latency_factor = random.uniform(0.8, 1.25)
+    for field in ("duration_ms", "pool_wait_ms", "db_query_ms", "p95_ms"):
+        if field in event:
+            event[field] = max(1, round(event[field] * latency_factor))
+    if "active_connections" in event:
+        event["active_connections"] = max(
+            1, min(event["max_connections"], event["active_connections"] + random.randint(-2, 2))
+        )
+    if "cache_miss_rate" in event:
+        event["cache_miss_rate"] = round(
+            min(1, max(0, event["cache_miss_rate"] * random.uniform(0.75, 1.25))), 2
+        )
+    event["request_id"] = str(uuid.uuid4())
     line = json.dumps(event, separators=(",", ":"))
     payload = json.dumps(
         {
@@ -69,9 +87,14 @@ def push(service, event):
     urllib.request.urlopen(request, timeout=5).close()
 
 
+log_interval = max(0.1, float(os.getenv("LOG_INTERVAL_SECONDS", "2")))
+deployed_services = set()
+
 while True:
     for service, events in scenarios:
         for event in events:
+            if event["event"] == "deployment.completed" and service in deployed_services:
+                continue
             try:
                 push(service, event)
             except Exception as error:
@@ -79,4 +102,6 @@ while True:
                 time.sleep(2)
                 continue
             print(f"{service} {event['level']}: {event['event']}", flush=True)
-            time.sleep(1)
+            if event["event"] == "deployment.completed":
+                deployed_services.add(service)
+            time.sleep(random.uniform(log_interval * 0.75, log_interval * 1.25))

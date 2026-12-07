@@ -19,6 +19,7 @@ type Incident struct {
 	EndsAt      time.Time     `bson:"ends_at" json:"ends_at"`
 	Status      string        `bson:"status" json:"status"`
 	SourceMode  string        `bson:"source_mode" json:"source_mode"`
+	LokiURL     string        `bson:"-" json:"loki_url,omitempty"`
 	CreatedAt   time.Time     `bson:"created_at" json:"created_at"`
 	UpdatedAt   time.Time     `bson:"updated_at" json:"updated_at"`
 }

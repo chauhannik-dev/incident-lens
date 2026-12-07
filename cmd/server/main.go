@@ -124,11 +124,12 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 	router.Use(gin.Logger(), gin.Recovery())
 	router.GET("/api/auth/config", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"domain":      cfg.Auth0Domain,
-			"clientId":    cfg.Auth0ClientID,
-			"audience":    cfg.Auth0Audience,
-			"aiEnabled":   cfg.GeminiAPIKey != "" && cfg.GeminiModel != "",
-			"lokiEnabled": cfg.LokiURL != "",
+			"domain":        cfg.Auth0Domain,
+			"clientId":      cfg.Auth0ClientID,
+			"audience":      cfg.Auth0Audience,
+			"aiEnabled":     cfg.GeminiAPIKey != "" && cfg.GeminiModel != "",
+			"lokiEnabled":   cfg.LokiURL != "",
+			"lokiPublicUrl": cfg.LokiPublicURL,
 		})
 	})
 
@@ -139,7 +140,7 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 			"mode":        map[bool]string{true: "fixture-and-loki", false: "fixture-only"}[cfg.LokiURL != ""],
 		})
 	})
-	incidents.RegisterRoutes(router, incidentStore, authenticate)
+	incidents.RegisterRoutes(router, incidentStore, authenticate, cfg.LokiPublicURL)
 	investigation.RegisterRoutes(router, investigationService, authenticate)
 	router.GET("/api/auth/me", authenticate, func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"sub": auth.OwnerSub(c)})

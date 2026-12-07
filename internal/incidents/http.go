@@ -3,13 +3,14 @@ package incidents
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"incident-lens/internal/auth"
 )
 
-func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFunc) {
+func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFunc, allowedLokiURL string) {
 	routes := router.Group("/api/incidents", authenticate)
 	routes.GET("", func(c *gin.Context) {
 		items, err := store.ListByOwner(c.Request.Context(), auth.OwnerSub(c))
@@ -22,6 +23,10 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 	routes.POST("", func(c *gin.Context) {
 		var incident Incident
 		if !bindIncident(c, &incident) {
+			return
+		}
+		if incident.SourceMode == "loki" && incident.LokiURL != "" && strings.TrimRight(incident.LokiURL, "/") != allowedLokiURL {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "choose the configured Loki endpoint"})
 			return
 		}
 		saved, err := store.Create(c.Request.Context(), auth.OwnerSub(c), incident)

@@ -115,8 +115,10 @@
                 <label>Service<input name="service" maxlength="100" placeholder="checkout-api" required></label>
                 <label>Severity<select name="severity"><option>low</option><option>medium</option><option selected>high</option><option>critical</option></select></label>
                 <label>Evidence source<select name="source_mode" id="source-mode"><option value="fixture">Fixture</option><option value="loki" id="loki-option" disabled>Live Loki (not configured)</option></select></label>
+                <label class="wide" id="loki-url-field" hidden>Loki URL<input name="loki_url" type="url" placeholder="http://localhost:3101"><small>Enter the Loki endpoint approved for this workspace.</small></label>
                 <label>Starts at<input name="startsAt" type="datetime-local" required></label>
                 <label>Ends at<input name="endsAt" type="datetime-local" required></label>
+                <p class="subheading wide" style="margin:0">Live Loki starts with the most recent 30 minutes. Adjust these times if the dashboard shows older logs.</p>
               </div><div class="button-row"><button class="primary" type="submit">Create incident</button></div>
             </form>
             <article id="details" class="panel" hidden>
@@ -132,6 +134,7 @@
     </main>
     <script>
       let authClient;
+      let configuredLokiPublicUrl = "";
 
       const message = document.querySelector("#message");
       const signedOut = document.querySelector("#signed-out");
@@ -155,6 +158,17 @@
 
       function showError(error) {
         message.textContent = error instanceof Error ? error.message : "Something went wrong.";
+      }
+
+      function setDefaultIncidentWindow(form) {
+        const end = new Date();
+        const start = new Date(end.getTime() - 30 * 60 * 1000);
+        const toLocalInput = (date) => {
+          const local = new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000);
+          return local.toISOString().slice(0, 16);
+        };
+        form.elements.endsAt.value = toLocalInput(end);
+        form.elements.startsAt.value = toLocalInput(start);
       }
 
       async function api(path, options = {}) {
@@ -322,6 +336,8 @@
           const lokiOption = document.querySelector("#loki-option");
           lokiOption.disabled = !config.lokiEnabled;
           lokiOption.textContent = config.lokiEnabled ? "Live Loki" : "Live Loki (not configured)";
+          configuredLokiPublicUrl = config.lokiPublicUrl || "";
+          document.querySelector('#loki-url-field input').value = configuredLokiPublicUrl;
           authClient = await auth0.createAuth0Client({
             domain: config.domain,
             clientId: config.clientId,
@@ -374,17 +390,19 @@
       document.querySelector("#correction").addEventListener("click", () => saveFeedback("needs_correction"));
       document.querySelector("#create-incident").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const formElement = event.currentTarget;
+        const form = new FormData(formElement);
         const payload = {
           title: form.get("title"), description: form.get("description"), service: form.get("service"),
           source_mode: form.get("source_mode"),
+          loki_url: form.get("source_mode") === "loki" ? form.get("loki_url") : "",
           severity: form.get("severity"), starts_at: new Date(form.get("startsAt")).toISOString(),
           ends_at: new Date(form.get("endsAt")).toISOString()
         };
         try {
           const incident = await api("/api/incidents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-          event.currentTarget.reset();
-          event.currentTarget.hidden = true;
+          formElement.reset();
+          formElement.hidden = true;
           await loadIncidents();
           await selectIncident(incident);
           message.textContent = "Incident created.";
@@ -394,8 +412,16 @@
       document.querySelector("#new-incident").addEventListener("click", () => {
         document.querySelector("#details").hidden = true;
         document.querySelector("#welcome").hidden = true;
-        document.querySelector("#create-incident").hidden = false;
+        const createForm = document.querySelector("#create-incident");
+        createForm.hidden = false;
+        createForm.elements.loki_url.value = configuredLokiPublicUrl;
+        document.querySelector("#loki-url-field").hidden = createForm.elements.source_mode.value !== "loki";
+        setDefaultIncidentWindow(createForm);
         document.querySelector('#create-incident input[name="title"]').focus();
+      });
+      document.querySelector("#source-mode").addEventListener("change", (event) => {
+        document.querySelector("#loki-url-field").hidden = event.target.value !== "loki";
+        if (event.target.value === "loki") setDefaultIncidentWindow(document.querySelector("#create-incident"));
       });
       document.querySelector("#cancel-create").addEventListener("click", () => {
         document.querySelector("#create-incident").hidden = true;

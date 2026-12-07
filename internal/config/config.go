@@ -17,6 +17,7 @@ type Config struct {
 	GeminiAPIKey  string
 	GeminiModel   string
 	LokiURL       string
+	LokiPublicURL string
 	LokiUser      string
 	LokiAPIKey    string
 }
@@ -34,6 +35,7 @@ func Load() (Config, error) {
 		GeminiAPIKey:  strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
 		GeminiModel:   strings.TrimSpace(os.Getenv("GEMINI_MODEL")),
 		LokiURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("LOKI_URL")), "/"),
+		LokiPublicURL: strings.TrimRight(strings.TrimSpace(os.Getenv("LOKI_PUBLIC_URL")), "/"),
 		LokiUser:      strings.TrimSpace(os.Getenv("LOKI_USER")),
 		LokiAPIKey:    strings.TrimSpace(os.Getenv("LOKI_API_KEY")),
 	}

@@ -17,12 +17,12 @@ services:
       - key: AUTH0_AUDIENCE
         sync: false
       - key: GEMINI_API_KEY
-        sync: false
+        value: ""
       - key: GEMINI_MODEL
-        sync: false
+        value: ""
       - key: LOKI_URL
-        sync: false
+        value: ""
       - key: LOKI_USER
-        sync: false
+        value: ""
       - key: LOKI_API_KEY
-        sync: false
+        value: ""

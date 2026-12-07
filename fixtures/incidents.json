@@ -1,0 +1,36 @@
+[
+  {
+    "key": "deployment-latency",
+    "title": "Checkout latency after deployment",
+    "description": "Checkout requests became slow shortly after a new release.",
+    "service": "checkout",
+    "severity": "high",
+    "logs": [
+      "10:02 deploy checkout version 2.4.1 completed",
+      "10:04 checkout p95 latency rose from 220ms to 3.8s",
+      "10:05 database connection pool wait exceeded 2s",
+      "10:06 checkout requests timing out while waiting for a database connection"
+    ],
+    "summary": "Checkout slowed after a deployment and requests waited for database connections.",
+    "hypothesis": "The new release may have exhausted the database connection pool.",
+    "unknown": "The logs do not prove which code change increased connection use.",
+    "next_check": "Compare connection pool settings and usage before and after version 2.4.1."
+  },
+  {
+    "key": "queue-backlog",
+    "title": "Orders queue backlog",
+    "description": "Order processing is delayed and the queue is growing.",
+    "service": "orders-worker",
+    "severity": "medium",
+    "logs": [
+      "11:10 orders queue depth reached 1200",
+      "11:11 worker processed 40 messages in one minute",
+      "11:12 upstream publisher sent 110 messages in one minute",
+      "11:13 one worker restarted; no cause recorded"
+    ],
+    "summary": "The orders queue is growing faster than workers drain it.",
+    "hypothesis": "A higher publish rate or reduced worker capacity may explain the backlog.",
+    "unknown": "The available logs cannot distinguish increased traffic from a worker fault.",
+    "next_check": "Compare publisher rate and healthy worker count over the same time window."
+  }
+]

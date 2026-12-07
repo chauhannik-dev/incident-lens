@@ -49,6 +49,18 @@ Set `LOKI_URL` on the server to enable live collection. If the Loki gateway uses
 
 The Loki URL is operator configuration and should point to a trusted HTTPS endpoint. Do not expose a Loki endpoint that is reachable only through arbitrary user input. The integration does not configure Loki itself or create credentials.
 
+#### Local Loki demo
+
+For a local real-source demonstration, start the bundled Loki, Grafana, and synthetic checkout log generator:
+
+```sh
+docker compose -f docker-compose.loki.yml up -d
+```
+
+Incident Lens must be on the same Docker network and use `LOKI_URL=http://incident-lens-local-loki:3100`; the Compose file joins the existing `incident-lens-local` network used by the local Docker app. The demo generator sends synthetic `checkout-api` logs to Loki every few seconds. Grafana is available at <http://localhost:3000>; open Explore, select `Incident Lens Loki`, and query `{service_name="checkout-api"}`.
+
+In Incident Lens, create an incident with source **Live Loki**, service `checkout-api`, and a time window covering the generated logs (for example, the last 15 minutes). Then collect evidence. This stack is for local learning only: Grafana anonymous access is enabled and should not be exposed to the internet. Stop it with `docker compose -f docker-compose.loki.yml down`; add `-v` only if you also want to delete its stored Loki data.
+
 ### Deploy on Render
 
 The repository includes a Dockerfile and `render.yaml` Blueprint for the single Go web service. In Render, create a new Blueprint from this repository and provide `MONGODB_URI`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_AUDIENCE` when prompted. Leave Gemini and Loki settings empty for the fixture-first demo. Render supplies `PORT`; the server binds to it unless `HTTP_ADDR` is explicitly set. The `/api/health` endpoint is configured as the deployment health check.

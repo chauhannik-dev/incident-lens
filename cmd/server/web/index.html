@@ -64,8 +64,11 @@
       .meta-pills { display:flex; flex-wrap:wrap; gap:7px; }
       .pill { display:inline-flex; align-items:center; padding:4px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:.75rem; }
       .incident-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px; }
-      .analysis-rules { margin:14px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--panel-soft); color:var(--muted); font-size:.78rem; }
-      .analysis-rules strong { color:var(--text); }
+      .analysis-rules { display:flex; align-items:center; gap:14px; margin:0 0 18px; padding:15px 18px; border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line)); border-radius:13px; background:var(--accent-soft); color:var(--text); box-shadow:var(--shadow); }
+      .analysis-rules-icon { flex:none; width:34px; height:34px; display:grid; place-items:center; border-radius:10px; background:var(--accent); color:white; font-size:1rem; }
+      .analysis-rules-copy { min-width:0; }
+      .analysis-rules-copy strong { display:block; margin-bottom:2px; font-size:.88rem; }
+      .analysis-rules-copy span { color:var(--muted); font-size:.8rem; }
       .detail-grid { display:grid; }
       .detail-section { padding:21px 24px; min-width:0; }
       .analysis-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(240px,1fr); gap:18px; }
@@ -109,6 +112,7 @@
       <section id="signed-in" hidden>
         <div class="page-heading"><div><p class="eyebrow">Investigation workspace</p><h1>Your incidents</h1><p class="subheading">Review evidence and investigate what changed.</p></div><button id="new-incident" class="primary">＋ New incident</button></div>
         <p id="message" class="status-line" role="status" aria-live="polite">Loading sign-in configuration…</p>
+        <aside class="analysis-rules" aria-label="AI analysis usage rules"><span class="analysis-rules-icon" aria-hidden="true">✦</span><div class="analysis-rules-copy"><strong>AI analysis limits</strong><span>3 attempts per user each UTC day · 1 active analysis per user · 2 analyses at a time across the service. Failed attempts count toward your daily limit.</span></div></aside>
         <div class="dashboard">
           <aside class="panel queue-panel">
             <div class="panel-heading"><h2>Incident queue</h2><span class="count" id="incident-count">0 incidents</span></div>
@@ -132,7 +136,7 @@
               </div><div class="button-row"><button class="primary" type="submit">Create incident</button></div>
             </form>
             <article id="details" class="panel" hidden>
-              <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div><p class="analysis-rules"><strong>AI analysis rules:</strong> 3 attempts per user per UTC day, 1 active analysis per user, and 2 analyses concurrently across the service. Failed attempts count toward the daily limit.</p></header>
+              <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div></header>
               <div class="detail-grid">
                 <section id="analysis" class="detail-section" hidden><p class="eyebrow" id="analysis-heading">Analysis</p><h3 id="analysis-summary"></h3><div class="analysis-layout"><section><div id="hypotheses"></div></section><section class="analysis-side"><div><h4>Unknowns</h4><ul id="unknowns"></ul></div><div><h4>Safe next checks</h4><ul id="next-checks"></ul></div><div class="button-row"><button id="helpful" class="secondary">Helpful</button><button id="correction" class="secondary">Needs correction</button></div></section></div></section>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>

@@ -24,6 +24,7 @@ var (
 	ErrUnsupportedSource   = errors.New("fixture evidence is unavailable for this source mode")
 	ErrEvidenceUnavailable = errors.New("collect evidence before requesting an analysis")
 	ErrInvalidAnalysisMode = errors.New("analysis mode must be sample or ai")
+	ErrSampleUnavailable   = errors.New("sample analysis is available only for fixture incidents")
 	ErrAIRateLimited       = errors.New("AI analysis is limited to five requests per user per minute")
 )
 
@@ -61,16 +62,17 @@ type Service struct {
 	scenarios []fixtures.Scenario
 	model     analysis.Analyzer
 	modelName string
+	loki      *LokiSource
 	modelMu   sync.Mutex
 	aiCalls   map[string][]time.Time
 }
 
-func New(incidentStore IncidentStore, evidenceStore EvidenceStore, analysisStore AnalysisStore, feedbackStore FeedbackStore, model analysis.Analyzer, modelName string) (*Service, error) {
+func New(incidentStore IncidentStore, evidenceStore EvidenceStore, analysisStore AnalysisStore, feedbackStore FeedbackStore, model analysis.Analyzer, modelName string, loki *LokiSource) (*Service, error) {
 	scenarios, err := fixtures.Load()
 	if err != nil {
 		return nil, err
 	}
-	return &Service{incidents: incidentStore, evidence: evidenceStore, analyses: analysisStore, feedback: feedbackStore, scenarios: scenarios, model: model, modelName: modelName, aiCalls: make(map[string][]time.Time)}, nil
+	return &Service{incidents: incidentStore, evidence: evidenceStore, analyses: analysisStore, feedback: feedbackStore, scenarios: scenarios, model: model, modelName: modelName, loki: loki, aiCalls: make(map[string][]time.Time)}, nil
 }
 
 func (s *Service) Seed(ctx context.Context, owner string) ([]incidents.Incident, error) {
@@ -133,15 +135,19 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 	if err != nil {
 		return nil, fmt.Errorf("load incident for evidence: %w", err)
 	}
-	if incident.SourceMode != "fixture" {
-		return nil, ErrUnsupportedSource
-	}
 	current, err := s.evidence.ListByIncident(ctx, owner, incidentID)
 	if err != nil {
 		return nil, fmt.Errorf("check stored incident evidence: %w", err)
 	}
 	if len(current) > 0 {
 		return current, nil
+	}
+	if incident.SourceMode == "loki" {
+		records, err := s.loki.Collect(ctx, incident)
+		if err != nil {
+			return nil, err
+		}
+		return s.evidence.ReplaceForIncident(ctx, owner, incidentID, records)
 	}
 	scenario, ok := s.scenarioFor(incident)
 	if !ok {
@@ -202,6 +208,9 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 	}
 	if mode != "sample" {
 		return analysis.Analysis{}, ErrInvalidAnalysisMode
+	}
+	if incident.SourceMode != "fixture" {
+		return analysis.Analysis{}, ErrSampleUnavailable
 	}
 	scenario, ok := s.scenarioFor(incident)
 	if !ok {

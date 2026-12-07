@@ -290,6 +290,8 @@ We will implement one phase at a time. At the start of each phase, agree on its 
 - Present fixture vs live source clearly; handle no logs and connection/auth errors.
 
 **Learn:** HTTP integration, LogQL selector basics, timestamp normalization, secret handling, query limits.  
+**Implementation status:** adapter, server configuration, bounded read-only query, and source selection UI are implemented. The end-to-end checkpoint still requires a configured Loki endpoint and a real query.
+
 **Checkpoint:** trigger a known event in your own app, retrieve its logs from Loki, and analyze them with source citations.
 
 ### Phase 8 — Deploy and portfolio demo

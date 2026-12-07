@@ -73,6 +73,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return errors.New("database setup failed; unable to prepare data indexes")
 	}
+	lokiSource, err := investigation.NewLokiSource(cfg.LokiURL, cfg.LokiUser, cfg.LokiAPIKey)
+	if err != nil {
+		return fmt.Errorf("invalid Loki configuration: %w", err)
+	}
 	investigationService, err := investigation.New(
 		incidentRepository,
 		evidence.NewRepository(db.Database),
@@ -80,6 +84,7 @@ func run(logger *slog.Logger) error {
 		feedback.NewRepository(db.Database),
 		geminiAnalyzer(cfg),
 		cfg.GeminiModel,
+		lokiSource,
 	)
 	if err != nil {
 		return fmt.Errorf("load bundled investigation fixtures: %w", err)
@@ -119,10 +124,11 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 	router.Use(gin.Logger(), gin.Recovery())
 	router.GET("/api/auth/config", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"domain":    cfg.Auth0Domain,
-			"clientId":  cfg.Auth0ClientID,
-			"audience":  cfg.Auth0Audience,
-			"aiEnabled": cfg.GeminiAPIKey != "" && cfg.GeminiModel != "",
+			"domain":      cfg.Auth0Domain,
+			"clientId":    cfg.Auth0ClientID,
+			"audience":    cfg.Auth0Audience,
+			"aiEnabled":   cfg.GeminiAPIKey != "" && cfg.GeminiModel != "",
+			"lokiEnabled": cfg.LokiURL != "",
 		})
 	})
 
@@ -130,7 +136,7 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 		c.JSON(http.StatusOK, gin.H{
 			"status":      "ok",
 			"environment": cfg.Environment,
-			"mode":        "fixture-only",
+			"mode":        map[bool]string{true: "fixture-and-loki", false: "fixture-only"}[cfg.LokiURL != ""],
 		})
 	})
 	incidents.RegisterRoutes(router, incidentStore, authenticate)

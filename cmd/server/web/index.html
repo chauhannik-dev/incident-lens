@@ -45,6 +45,7 @@
           <label>Title<input name="title" maxlength="200" required></label>
           <label>Symptoms<textarea name="description" maxlength="4000" required></textarea></label>
           <label>Service<input name="service" maxlength="100" required></label>
+          <label>Evidence source<select name="source_mode" id="source-mode"><option value="fixture">Fixture</option><option value="loki" id="loki-option" disabled>Live Loki (not configured)</option></select></label>
           <label>Severity<select name="severity"><option>low</option><option>medium</option><option selected>high</option><option>critical</option></select></label>
           <label>Starts at<input name="startsAt" type="datetime-local" required></label>
           <label>Ends at<input name="endsAt" type="datetime-local" required></label>
@@ -56,7 +57,7 @@
           <h2 id="incident-title"></h2>
           <p id="incident-description"></p>
           <p id="incident-meta"></p>
-          <button id="collect">Collect fixture evidence</button>
+          <button id="collect">Collect evidence</button>
           <button id="analyze">Run sample analysis</button>
           <button id="analyze-ai" hidden>Run AI analysis</button>
           <h3>Evidence</h3>
@@ -230,6 +231,9 @@
           const response = await fetch("/api/auth/config");
           if (!response.ok) throw new Error("Could not load sign-in configuration.");
           const config = await response.json();
+          const lokiOption = document.querySelector("#loki-option");
+          lokiOption.disabled = !config.lokiEnabled;
+          lokiOption.textContent = config.lokiEnabled ? "Live Loki" : "Live Loki (not configured)";
           authClient = await auth0.createAuth0Client({
             domain: config.domain,
             clientId: config.clientId,
@@ -263,7 +267,7 @@
         try { selectedIncident = null; renderAnalysis(null); document.querySelector("#details").hidden = true; await api("/api/demo/reset", { method: "POST" }); await loadIncidents(); message.textContent = "Your demo incidents were reset."; } catch (error) { showError(error); }
       });
       document.querySelector("#collect").addEventListener("click", async () => {
-        try { const data = await api(`/api/incidents/${selectedIncident.id}/evidence`, { method: "POST" }); renderEvidence(data.evidence); message.textContent = `Collected ${data.count} fixture records.`; } catch (error) { showError(error); }
+        try { const data = await api(`/api/incidents/${selectedIncident.id}/evidence`, { method: "POST" }); renderEvidence(data.evidence); message.textContent = `Collected ${data.count} ${selectedIncident.source_mode === "loki" ? "Loki" : "fixture"} records.`; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze").addEventListener("click", async () => {
         try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
@@ -279,6 +283,7 @@
         const form = new FormData(event.currentTarget);
         const payload = {
           title: form.get("title"), description: form.get("description"), service: form.get("service"),
+          source_mode: form.get("source_mode"),
           severity: form.get("severity"), starts_at: new Date(form.get("startsAt")).toISOString(),
           ends_at: new Date(form.get("endsAt")).toISOString()
         };

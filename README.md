@@ -17,6 +17,8 @@ Set these environment variables before starting the service:
 - `AUTH0_AUDIENCE` (required; your Auth0 API identifier)
 - `GEMINI_API_KEY` (optional; enables explicit AI analysis)
 - `GEMINI_MODEL` (required when `GEMINI_API_KEY` is set; use your selected model name)
+- `LOKI_URL` (optional; configured Loki service base URL, such as `https://logs.example.com`)
+- `LOKI_USER` and `LOKI_API_KEY` (optional; set both for Loki Basic Auth, using a read-only credential)
 - `HTTP_ADDR` (default `:8080`)
 - `APP_ENV` (default `development`)
 
@@ -39,6 +41,12 @@ Incident creation requires a title, description, service, severity (`low`, `medi
 After signing in, call `POST /api/demo/seed` to create the two sample incidents in your own account. For a selected fixture incident, call `POST /api/incidents/{id}/evidence`, then `POST /api/incidents/{id}/analyze`. The analysis is deterministic and labeled with provider `fixture`; cited evidence IDs point to saved evidence records. Read evidence and the latest analysis with `GET /api/incidents/{id}/evidence` and `GET /api/incidents/{id}/analyses/latest`. Submit feedback to `POST /api/analyses/{analysisId}/feedback` with `{"rating":"helpful"}` or `{"rating":"needs_correction","note":"..."}`. `POST /api/demo/reset` deletes and recreates only your seeded fixture incidents and their evidence, analyses, and feedback.
 
 For AI analysis, configure `GEMINI_API_KEY` and `GEMINI_MODEL` in the server environment. The key is used only by Go. The AI button asks before sending the incident and bounded, redacted evidence excerpts to Gemini. Generated evidence citations are checked against stored IDs before saving. Each user is limited to five AI requests per minute. AI errors do not replace sample output; the sample button remains available.
+
+### Optional Loki evidence
+
+Set `LOKI_URL` on the server to enable live collection. If the Loki gateway uses Basic Auth, set `LOKI_USER` and `LOKI_API_KEY` together; use a read-only account. The browser cannot set the Loki URL or credentials. Incident Lens builds a selector from the incident's service name and queries only its start/end time, with a maximum 24-hour window, 50 records, 1,000 characters per excerpt, a 10-second HTTP timeout, and a 2 MiB response cap. Service names used for Loki must contain only letters, digits, `_`, `-`, `.`, `/`, or `:`. Loki redirects are not followed. `POST /api/incidents/{id}/evidence` stores live records as evidence with source type `loki`; AI analysis can then use those records. Deterministic sample analysis remains available only for fixture incidents.
+
+The Loki URL is operator configuration and should point to a trusted HTTPS endpoint. Do not expose a Loki endpoint that is reachable only through arbitrary user input. The integration does not configure Loki itself or create credentials.
 
 ### Phase 2 checkpoint
 

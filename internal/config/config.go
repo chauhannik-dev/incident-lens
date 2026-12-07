@@ -16,6 +16,9 @@ type Config struct {
 	Auth0Audience string
 	GeminiAPIKey  string
 	GeminiModel   string
+	LokiURL       string
+	LokiUser      string
+	LokiAPIKey    string
 }
 
 func Load() (Config, error) {
@@ -29,6 +32,9 @@ func Load() (Config, error) {
 		Auth0Audience: strings.TrimSpace(os.Getenv("AUTH0_AUDIENCE")),
 		GeminiAPIKey:  strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
 		GeminiModel:   strings.TrimSpace(os.Getenv("GEMINI_MODEL")),
+		LokiURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("LOKI_URL")), "/"),
+		LokiUser:      strings.TrimSpace(os.Getenv("LOKI_USER")),
+		LokiAPIKey:    strings.TrimSpace(os.Getenv("LOKI_API_KEY")),
 	}
 	if !strings.HasPrefix(cfg.HTTPAddr, ":") && !strings.Contains(cfg.HTTPAddr, ":") {
 		return Config{}, fmt.Errorf("HTTP_ADDR must be a host:port or :port, got %q", cfg.HTTPAddr)
@@ -44,6 +50,9 @@ func Load() (Config, error) {
 	}
 	if cfg.GeminiAPIKey != "" && cfg.GeminiModel == "" {
 		return Config{}, fmt.Errorf("GEMINI_MODEL must not be empty when GEMINI_API_KEY is configured")
+	}
+	if (cfg.LokiUser == "") != (cfg.LokiAPIKey == "") {
+		return Config{}, fmt.Errorf("LOKI_USER and LOKI_API_KEY must either both be set or both be empty")
 	}
 	return cfg, nil
 }

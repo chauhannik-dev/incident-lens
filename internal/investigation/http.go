@@ -115,8 +115,12 @@ func writeInvestigationError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound), errors.Is(err, incidents.ErrNotFound), errors.Is(err, mongo.ErrNoDocuments):
 		c.JSON(http.StatusNotFound, gin.H{"error": "resource not found"})
-	case errors.Is(err, ErrInvalidFeedback), errors.Is(err, ErrUnsupportedSource), errors.Is(err, ErrEvidenceUnavailable), errors.Is(err, ErrInvalidAnalysisMode):
+	case errors.Is(err, ErrInvalidFeedback), errors.Is(err, ErrUnsupportedSource), errors.Is(err, ErrEvidenceUnavailable), errors.Is(err, ErrInvalidAnalysisMode), errors.Is(err, ErrSampleUnavailable):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrLokiNotConfigured):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "LOKI_NOT_CONFIGURED", "message": "Live Loki collection is not configured. Choose Fixture mode or configure Loki on the server."})
+	case errors.Is(err, ErrLokiQueryFailed):
+		c.JSON(http.StatusBadGateway, gin.H{"code": "LOKI_QUERY_FAILED", "message": err.Error()})
 	case errors.Is(err, ErrAIRateLimited):
 		c.JSON(http.StatusTooManyRequests, gin.H{"code": "USER_MODEL_RATE_LIMITED", "message": err.Error()})
 	case errors.Is(err, analysis.ErrModelQuota):

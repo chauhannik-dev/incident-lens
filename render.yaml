@@ -21,23 +21,8 @@ services:
       - key: AI_MODEL
         value: ""
       - key: LOKI_URL
-        value: ""
-      - key: LOKI_USER
-        value: ""
-      - key: LOKI_API_KEY
-        value: ""
-
-  - type: worker
-    name: incident-lens-log-generator
-    runtime: docker
-    dockerfilePath: ./log-generator/Dockerfile
-    dockerContext: ./log-generator
-    envVars:
-      - key: LOKI_URL
         sync: false
       - key: LOKI_USER
         sync: false
       - key: LOKI_API_KEY
         sync: false
-      - key: LOG_INTERVAL_SECONDS
-        value: "2"

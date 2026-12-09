@@ -208,16 +208,30 @@ Incident creation requires a title, description, service, severity (`low`, `medi
 
 ## Deploy on Render
 
-The Render Blueprint deploys the Go web service and a separate background worker for synthetic log generation. Both connect to the same hosted Loki endpoint over HTTPS; the generator only needs a Loki write token, while Incident Lens should use a query-only token.
+The Render Blueprint deploys only the Go web service. Synthetic demo logs can be uploaded from the sibling generator folder without running a paid background worker.
 
 1. Create a Render Blueprint from this repository.
 2. Provide `MONGODB_URI`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_AUDIENCE` when prompted.
-3. For live log generation, configure the worker's `LOKI_URL`, `LOKI_USER`, and `LOKI_API_KEY` with the hosted Loki push endpoint and a write-only token. Configure the web service's Loki variables with the same endpoint and a query-only token. For Grafana Cloud, the username is the Loki instance user ID and the token should have the corresponding `logs:write` or `logs:read` scope.
+3. For Loki evidence collection, configure the web service's `LOKI_URL`, `LOKI_USER`, and `LOKI_API_KEY` with the hosted Loki endpoint, instance user ID, and a `logs:read` token.
 4. Leave the optional AI variables empty for the fixture-first deployment.
 5. After Render supplies an HTTPS URL, add that exact URL to the Auth0 callback, logout, and web-origin settings.
 6. Verify `/api/health`, sign in, and load the fixture incidents.
 
-Atlas must allow the Render web service to connect, and the database user should be limited to the application database. Render supplies `PORT`; the Blueprint uses `/api/health` as its health check. The log-generator is a continuously running background worker and may require a paid Render plan. Set its `LOKI_URL` to the hosted Loki push/query base URL, without embedding credentials in the URL.
+Atlas must allow the Render web service to connect, and the database user should be limited to the application database. Render supplies `PORT`; the Blueprint uses `/api/health` as its health check.
+
+### Synthetic log generator
+
+The generator scripts, synthetic log fixtures, and upload instructions now live
+outside this repository in `../incident-lens-logs-generator`. From this repository:
+
+```sh
+cd ../incident-lens-logs-generator
+python3 ingest_history.py
+```
+
+See that folder's README for Loki ingestion and dashboard uploads. It is a separate
+local folder and is not included when cloning Incident Lens. The Go application
+continues to query hosted Loki using its existing read-only configuration.
 
 ## Security and limitations
 

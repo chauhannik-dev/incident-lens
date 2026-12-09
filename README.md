@@ -208,15 +208,16 @@ Incident creation requires a title, description, service, severity (`low`, `medi
 
 ## Deploy on Render
 
-The repository includes a Dockerfile and `render.yaml` Blueprint for one Go web service.
+The Render Blueprint deploys the Go web service and a separate background worker for synthetic log generation. Both connect to the same hosted Loki endpoint over HTTPS; the generator only needs a Loki write token, while Incident Lens should use a query-only token.
 
 1. Create a Render Blueprint from this repository.
 2. Provide `MONGODB_URI`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_AUDIENCE` when prompted.
-3. Leave the optional AI and Loki variables empty for the fixture-first deployment.
-4. After Render supplies an HTTPS URL, add that exact URL to the Auth0 callback, logout, and web-origin settings.
-5. Verify `/api/health`, sign in, and load the fixture incidents.
+3. For live log generation, configure the worker's `LOKI_URL`, `LOKI_USER`, and `LOKI_API_KEY` with the hosted Loki push endpoint and a write-only token. Configure the web service's Loki variables with the same endpoint and a query-only token. For Grafana Cloud, the username is the Loki instance user ID and the token should have the corresponding `logs:write` or `logs:read` scope.
+4. Leave the optional AI variables empty for the fixture-first deployment.
+5. After Render supplies an HTTPS URL, add that exact URL to the Auth0 callback, logout, and web-origin settings.
+6. Verify `/api/health`, sign in, and load the fixture incidents.
 
-Atlas must allow the Render service to connect, and the database user should be limited to the application database. Render supplies `PORT`; the Blueprint uses `/api/health` as its health check.
+Atlas must allow the Render web service to connect, and the database user should be limited to the application database. Render supplies `PORT`; the Blueprint uses `/api/health` as its health check. The log-generator is a continuously running background worker and may require a paid Render plan. Set its `LOKI_URL` to the hosted Loki push/query base URL, without embedding credentials in the URL.
 
 ## Security and limitations
 

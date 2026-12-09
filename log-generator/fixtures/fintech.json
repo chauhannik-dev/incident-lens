@@ -1,0 +1,191 @@
+[
+  {
+    "service": "market-data-api",
+    "events": [
+      {
+        "level": "info",
+        "event": "deployment.completed",
+        "message": "market data release deployed",
+        "version": "1.8.2",
+        "replicas": 3,
+        "duration_ms": 62
+      },
+      {
+        "level": "info",
+        "event": "quote.updated",
+        "message": "latest quote published",
+        "symbol": "ACME",
+        "quote_age_ms": 42,
+        "duration_ms": 38,
+        "status": 200,
+        "quotes_per_second": 720,
+        "symbols_tracked": 1280
+      },
+      {
+        "level": "warn",
+        "event": "market_feed.lag",
+        "message": "exchange feed consumer is behind",
+        "feed_lag_ms": 1380,
+        "sequence_gap": 7,
+        "duration_ms": 1412,
+        "quotes_per_second": 510,
+        "symbols_stale": 18
+      },
+      {
+        "level": "error",
+        "event": "quote.stale",
+        "message": "quote exceeded freshness objective",
+        "symbol": "ACME",
+        "quote_age_ms": 2210,
+        "threshold_ms": 500,
+        "duration_ms": 2210,
+        "status": 503,
+        "symbols_stale": 31
+      },
+      {
+        "level": "warn",
+        "event": "market_data.latency_high",
+        "message": "quote update latency exceeded objective",
+        "p95_ms": 1760,
+        "threshold_ms": 250,
+        "duration_ms": 1760
+      },
+      {
+        "level": "info",
+        "event": "market_feed.recovered",
+        "message": "feed consumer caught up",
+        "feed_lag_ms": 45,
+        "sequence_gap": 0,
+        "duration_ms": 51,
+        "quotes_per_second": 705,
+        "symbols_stale": 0
+      }
+    ]
+  },
+  {
+    "service": "order-routing-api",
+    "events": [
+      {
+        "level": "info",
+        "event": "deployment.completed",
+        "message": "order routing release deployed",
+        "version": "1.8.2",
+        "replicas": 4,
+        "duration_ms": 74
+      },
+      {
+        "level": "info",
+        "event": "order.accepted",
+        "message": "market order accepted",
+        "route": "/api/orders",
+        "status": 202,
+        "duration_ms": 89,
+        "orders_per_second": 34,
+        "routing_queue_depth": 12,
+        "route_latency_ms": 89
+      },
+      {
+        "level": "warn",
+        "event": "risk.check.slow",
+        "message": "risk engine response is slow",
+        "dependency": "risk-engine",
+        "risk_latency_ms": 1430,
+        "duration_ms": 1460,
+        "orders_per_second": 29,
+        "routing_queue_depth": 76
+      },
+      {
+        "level": "error",
+        "event": "risk.check.timeout",
+        "message": "risk decision exceeded request deadline",
+        "dependency": "risk-engine",
+        "timeout_ms": 2000,
+        "duration_ms": 2000,
+        "status": 504,
+        "routing_queue_depth": 141,
+        "risk_latency_ms": 2000
+      },
+      {
+        "level": "error",
+        "event": "order.routing.failed",
+        "message": "order could not be routed without a risk decision",
+        "route": "/api/orders",
+        "status": 503,
+        "duration_ms": 2050,
+        "orders_per_second": 0,
+        "routing_queue_depth": 156
+      },
+      {
+        "level": "info",
+        "event": "order.accepted",
+        "message": "market order accepted after risk engine recovery",
+        "route": "/api/orders",
+        "status": 202,
+        "duration_ms": 96,
+        "orders_per_second": 32,
+        "routing_queue_depth": 8,
+        "route_latency_ms": 96
+      }
+    ]
+  },
+  {
+    "service": "ledger-api",
+    "events": [
+      {
+        "level": "info",
+        "event": "deployment.completed",
+        "message": "ledger release deployed",
+        "version": "1.8.2",
+        "replicas": 3,
+        "duration_ms": 68
+      },
+      {
+        "level": "info",
+        "event": "ledger.entry.posted",
+        "message": "ledger entry posted idempotently",
+        "currency": "INR",
+        "duration_ms": 45,
+        "status": 201,
+        "entries_per_second": 115,
+        "unposted_entries": 4
+      },
+      {
+        "level": "warn",
+        "event": "ledger.lock.wait",
+        "message": "account ledger row lock wait is elevated",
+        "lock_wait_ms": 920,
+        "duration_ms": 965,
+        "active_connections": 44,
+        "max_connections": 50,
+        "unposted_entries": 210
+      },
+      {
+        "level": "error",
+        "event": "ledger.post.retry_exhausted",
+        "message": "ledger write retries exhausted",
+        "retry_count": 5,
+        "duration_ms": 1510,
+        "status": 503,
+        "unposted_entries": 670
+      },
+      {
+        "level": "error",
+        "event": "ledger.reconciliation.mismatch",
+        "message": "reconciliation found an unsettled ledger delta",
+        "currency": "INR",
+        "reconciliation_delta": 1250000,
+        "duration_ms": 1320,
+        "unposted_entries": 38
+      },
+      {
+        "level": "info",
+        "event": "ledger.reconciliation.completed",
+        "message": "ledger reconciliation completed after queue drain",
+        "reconciliation_delta": 0,
+        "duration_ms": 106,
+        "entries_per_second": 108,
+        "unposted_entries": 0
+      }
+    ]
+  }
+]

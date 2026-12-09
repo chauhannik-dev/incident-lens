@@ -1,0 +1,195 @@
+[
+  {
+    "service": "catalog-search-api",
+    "events": [
+      {
+        "level": "info",
+        "event": "deployment.completed",
+        "message": "catalog search release deployed",
+        "version": "6.1.0",
+        "replicas": 4,
+        "duration_ms": 67
+      },
+      {
+        "level": "info",
+        "event": "catalog.search.completed",
+        "message": "product search completed",
+        "route": "/api/search",
+        "result_count": 24,
+        "duration_ms": 82,
+        "status": 200,
+        "searches_per_second": 142,
+        "cache_hit_rate_percent": 96
+      },
+      {
+        "level": "warn",
+        "event": "search_index.lag",
+        "message": "search indexer is behind catalog updates",
+        "index_lag_seconds": 74,
+        "duration_ms": 95,
+        "searches_per_second": 138,
+        "cache_hit_rate_percent": 72
+      },
+      {
+        "level": "error",
+        "event": "catalog.search.stale",
+        "message": "search returned an outdated product document",
+        "index_lag_seconds": 132,
+        "duration_ms": 412,
+        "status": 206,
+        "stale_documents": 420,
+        "cache_hit_rate_percent": 61
+      },
+      {
+        "level": "warn",
+        "event": "catalog.search.latency_high",
+        "message": "search p95 exceeded storefront objective",
+        "p95_ms": 1280,
+        "threshold_ms": 350,
+        "duration_ms": 1280,
+        "searches_per_second": 118,
+        "stale_documents": 510
+      },
+      {
+        "level": "info",
+        "event": "search_index.recovered",
+        "message": "search index caught up with catalog writes",
+        "index_lag_seconds": 2,
+        "duration_ms": 91,
+        "searches_per_second": 145,
+        "stale_documents": 0,
+        "cache_hit_rate_percent": 95
+      }
+    ]
+  },
+  {
+    "service": "checkout-api",
+    "events": [
+      {
+        "level": "info",
+        "event": "deployment.completed",
+        "message": "checkout release deployed",
+        "version": "6.1.0",
+        "replicas": 5,
+        "duration_ms": 73
+      },
+      {
+        "level": "info",
+        "event": "checkout.completed",
+        "message": "checkout completed successfully",
+        "route": "/api/checkout",
+        "status": 200,
+        "duration_ms": 162,
+        "db_query_ms": 52,
+        "checkouts_per_minute": 84,
+        "payment_provider_latency_ms": 142,
+        "pool_wait_ms": 38
+      },
+      {
+        "level": "warn",
+        "event": "payment_db.pool_wait",
+        "message": "payment database connection wait is elevated",
+        "active_connections": 47,
+        "max_connections": 50,
+        "pool_wait_ms": 940,
+        "duration_ms": 1034,
+        "checkouts_per_minute": 59,
+        "payment_provider_latency_ms": 1300
+      },
+      {
+        "level": "error",
+        "event": "payment.provider.timeout",
+        "message": "payment provider exceeded authorization deadline",
+        "dependency": "payment-provider",
+        "duration_ms": 2500,
+        "status": 504,
+        "checkouts_per_minute": 0,
+        "payment_provider_latency_ms": 2500
+      },
+      {
+        "level": "error",
+        "event": "checkout.failed",
+        "message": "checkout failed during payment authorization",
+        "route": "/api/checkout",
+        "status": 503,
+        "duration_ms": 2700,
+        "checkouts_per_minute": 12,
+        "payment_provider_latency_ms": 2300
+      },
+      {
+        "level": "info",
+        "event": "payment_db.pool_recovered",
+        "message": "payment database pool wait returned to normal",
+        "active_connections": 24,
+        "max_connections": 50,
+        "pool_wait_ms": 38,
+        "duration_ms": 112,
+        "checkouts_per_minute": 80,
+        "payment_provider_latency_ms": 135
+      }
+    ]
+  },
+  {
+    "service": "fulfillment-api",
+    "events": [
+      {
+        "level": "info",
+        "event": "deployment.completed",
+        "message": "fulfillment release deployed",
+        "version": "6.1.0",
+        "replicas": 3,
+        "duration_ms": 66
+      },
+      {
+        "level": "info",
+        "event": "inventory.reservation.created",
+        "message": "inventory reserved for order",
+        "reservation_conflicts": 0,
+        "duration_ms": 71,
+        "status": 201,
+        "reservations_per_minute": 66,
+        "warehouse_sync_lag_seconds": 4
+      },
+      {
+        "level": "warn",
+        "event": "inventory.sync.lag",
+        "message": "warehouse stock synchronization is delayed",
+        "queue_age_seconds": 185,
+        "duration_ms": 202,
+        "reservations_per_minute": 62,
+        "warehouse_sync_lag_seconds": 185
+      },
+      {
+        "level": "error",
+        "event": "inventory.reservation.conflict",
+        "message": "reservation rejected because local stock is stale",
+        "reservation_conflicts": 17,
+        "duration_ms": 330,
+        "status": 409,
+        "reservations_per_minute": 41,
+        "warehouse_sync_lag_seconds": 230
+      },
+      {
+        "level": "error",
+        "event": "carrier.label.timeout",
+        "message": "carrier label service exceeded request deadline",
+        "dependency": "carrier-labels",
+        "duration_ms": 2200,
+        "status": 504,
+        "carrier_latency_ms": 2200,
+        "labels_created": 0
+      },
+      {
+        "level": "info",
+        "event": "fulfillment.queue.recovered",
+        "message": "warehouse sync backlog returned to normal",
+        "queue_age_seconds": 5,
+        "reservation_conflicts": 0,
+        "duration_ms": 95,
+        "reservations_per_minute": 67,
+        "warehouse_sync_lag_seconds": 5,
+        "carrier_latency_ms": 145
+      }
+    ]
+  }
+]

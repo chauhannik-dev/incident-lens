@@ -151,14 +151,26 @@ For Auth0, add `http://localhost:8080` to the SPA's Allowed Callback URLs, Allow
 
 ## Demo walkthrough
 
-The complete fixture demo takes about 3–5 minutes:
+The fixture demo works without a live Loki instance. Fixture mode uses synthetic logs bundled with Incident Lens. To run **AI analysis** on those fixtures, the deployment must also have a valid AI API key and model configured; without those, **Sample analysis** remains available. AI analysis sends the incident description and collected fixture excerpts to the configured AI service, so keep this demo data synthetic or redacted.
 
-1. Start the app and sign in.
-2. Choose **Load demo incidents**.
-3. Open the deployment-latency incident, collect evidence, and run **Sample analysis**.
-4. Follow a citation to its evidence record and review the safe next check.
-5. Open the ambiguous queue incident and note its unknowns and lower-confidence hypothesis.
-6. Submit feedback, then use **Reset demo incidents** if you want to repeat the walkthrough.
+### Run AI analysis on fixture evidence
+
+1. Open Incident Lens and sign in.
+2. Select **Load demo incidents** in the Incident queue. If the demo incidents are already present, continue to the next step.
+3. Open **Checkout latency after deployment** (service `checkout`) or **Orders queue backlog** (service `orders-worker`).
+4. In the incident form, make sure **Evidence source** is set to **Fixture**. No Loki URL or Loki credentials are needed.
+5. Choose **Collect evidence** and wait for the evidence collection to finish. The collected synthetic log excerpts should appear in the evidence panel.
+6. Choose **Run AI analysis**. Confirm the prompt explaining that the incident description and selected evidence excerpts are sent to the configured AI service.
+7. Review the analysis summary and hypotheses. Open the cited evidence records to check that each claim is supported by the fixture logs, and review the suggested safe next checks.
+
+Each signed-in user can start up to three AI analysis attempts per UTC calendar day. Failed attempts count toward that allowance. Only one AI analysis can run per user at a time, with at most two running concurrently across the service. If the AI configuration is missing or the provider reports an error, the evidence remains saved; use **Run sample analysis** for deterministic fixture output.
+
+### Complete the sample walkthrough
+
+1. Open the deployment-latency incident, collect fixture evidence, and run **Sample analysis**.
+2. Follow a citation to its evidence record and review the safe next check.
+3. Open the ambiguous queue incident and note its unknowns and lower-confidence hypothesis.
+4. Submit feedback, then use **Reset demo data** if you want to repeat the walkthrough.
 
 See [DEMO.md](DEMO.md) for the hosted-demo checklist and optional AI/Loki steps.
 

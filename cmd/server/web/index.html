@@ -214,6 +214,9 @@
                     <button class="secondary">Import telemetry</button>
                   </form>
                 </section></details>
+                <details><summary>Observed service dependencies</summary><section class="detail-section">
+                  <p id="blast-radius"></p><ol id="dependency-map"></ol>
+                </section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
@@ -398,9 +401,61 @@
         finally { button.disabled = false; }
       });
 
+      function renderDependencies(records) {
+        const output = document.querySelector("#dependency-map");
+        const summary = document.querySelector("#blast-radius");
+        output.replaceChildren();
+        const edges = new Map();
+        for (const record of records) {
+          if (record.source_type !== "trace" || !record.labels?.from || !record.labels?.to) continue;
+          const { from, to, outcome } = record.labels;
+          const key = from + " → " + to;
+          if (!edges.has(key)) edges.set(key, { from, to, failed: [], healthy: [] });
+          const edge = edges.get(key);
+          (outcome === "error" ? edge.failed : edge.healthy).push(record);
+        }
+        const affected = new Set();
+        const root = selectedIncident?.service;
+        if (root) {
+          // Follow observed failing calls upstream to callers and downstream to dependencies.
+          for (const direction of ["from", "to"]) {
+            const visited = new Set([root]);
+            const queue = [root];
+            for (const service of queue) {
+              for (const edge of edges.values()) {
+                if (!edge.failed.length || edge[direction] !== service) continue;
+                const neighbor = direction === "from" ? edge.to : edge.from;
+                if (visited.has(neighbor)) continue;
+                visited.add(neighbor);
+                affected.add(neighbor);
+                queue.push(neighbor);
+              }
+            }
+          }
+        }
+        summary.textContent = edges.size === 0 ? "Import traces to see observed calls." :
+          affected.size > 0 ? "Services connected by failing calls to " + root + ": " + [...affected].sort().join(", ") :
+          "No failing paths from or to " + root + " in this snapshot.";
+        for (const [label, edge] of edges) {
+          const row = document.createElement("li");
+          const title = document.createElement("strong");
+          title.textContent = label + " · " + edge.failed.length + " failed / " + (edge.failed.length + edge.healthy.length) + " observed";
+          row.append(title);
+          for (const record of [...edge.failed, ...edge.healthy]) {
+            const link = document.createElement("a");
+            link.href = "#evidence-" + record.id;
+            link.textContent = record.labels.outcome === "error" ? " Failed trace" : " Successful trace";
+            link.addEventListener("click", () => { document.querySelector("#evidence-panel").open = true; });
+            row.append(link);
+          }
+          output.append(row);
+        }
+      }
+
       function renderEvidence(values) {
         timelineEvidence = values || [];
         renderTimeline();
+        renderDependencies(timelineEvidence);
         const list = document.querySelector("#evidence");
         list.replaceChildren();
         document.querySelector("#evidence-panel summary").textContent = `Collected evidence (${(values || []).length})`;

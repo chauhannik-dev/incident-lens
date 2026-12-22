@@ -13,6 +13,7 @@ type Change struct {
 }
 
 type Incident struct {
+	Postmortem  string        `bson:"postmortem,omitempty" json:"postmortem,omitempty"`
 	Changes     []Change      `bson:"changes,omitempty" json:"changes,omitempty"`
 	ID          bson.ObjectID `bson:"_id,omitempty" json:"id"`
 	OwnerSub    string        `bson:"auth0_sub" json:"-"`

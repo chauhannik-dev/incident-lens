@@ -7,6 +7,7 @@ import (
 )
 
 type Store interface {
+	SavePostmortem(context.Context, string, bson.ObjectID, string) error
 	AddChange(context.Context, string, bson.ObjectID, Change) error
 	Create(ctx context.Context, ownerSub string, incident Incident) (Incident, error)
 	GetByID(ctx context.Context, ownerSub string, id bson.ObjectID) (Incident, error)

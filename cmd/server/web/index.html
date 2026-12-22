@@ -197,6 +197,15 @@
                   </form>
                   <ul id="github-deployment-results" aria-live="polite"></ul>
                 </section></details>
+                <details><summary>Postmortem</summary><section class="detail-section">
+                  <button type="button" class="secondary" id="draft-postmortem">Draft from selected analysis</button>
+                  <form id="postmortem-form">
+                    <label>Review and edit Markdown <textarea id="postmortem-text" rows="14" maxlength="20000" required></textarea></label>
+                    <label><input type="checkbox" id="postmortem-approved" required> I reviewed the draft and the incident is resolved</label>
+                    <button class="secondary">Save and mark completed</button>
+                    <button type="button" class="secondary" id="export-postmortem">Export Markdown</button>
+                  </form>
+                </section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
@@ -385,6 +394,7 @@
 
       function renderAnalysis(item) {
         selectedAnalysis = item;
+        document.querySelector("#draft-postmortem").disabled = !item;
         const section = document.querySelector("#analysis");
         section.hidden = !item;
         if (!item) return;
@@ -553,9 +563,71 @@
         finally { button.disabled = false; }
       });
 
+      const postmortem = document.querySelector("#postmortem-text");
+      const approvedPostmortem = document.querySelector("#postmortem-approved");
+      document.querySelector("#draft-postmortem").addEventListener("click", () => {
+        const run = selectedAnalysis;
+        if (!run) return;
+        if (postmortem.value.trim() && !window.confirm("Replace the current editor contents with a fresh draft?")) return;
+        const confirmed = run.result.hypotheses.filter(hypothesis => hypothesis.review?.status === "confirmed");
+        const list = values => values.map(value => "- " + value).join("\n");
+        postmortem.value = [
+          "# " + selectedIncident.title,
+          "## Summary\n" + run.result.summary + "\n\nAnalysis source: " + run.provider + " (" + run.id + ")",
+          "## Customer impact\n[Add affected users and impact.]",
+          "## Timeline\n" + list([
+            selectedIncident.starts_at + " · Window start",
+            ...(selectedIncident.changes || []).map(change => change.at + " · " + change.title),
+            selectedIncident.ends_at + " · Window end"
+          ].sort()),
+          "## Engineer-confirmed findings\n" + (list(confirmed.map(h => h.title + " — " + h.review.note)) || "[No findings confirmed.]"),
+          "## Hypotheses and unknowns\n" + list([
+            ...run.result.hypotheses.filter(h => h.review?.status !== "confirmed").map(h => h.title + " (" + (h.review?.status || "unverified") + ")"),
+            ...run.result.unknowns
+          ]),
+          "## Resolution\n[Describe the recovery steps and how recovery was verified.]",
+          "## Follow-up checks\n" + list(run.result.next_checks),
+          "## Evidence IDs\n" + list(run.evidence_ids)
+        ].join("\n\n");
+        approvedPostmortem.checked = false;
+      });
+
+      document.querySelector("#postmortem-form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const incident = selectedIncident;
+        const markdown = postmortem.value;
+        if (!approvedPostmortem.checked) return;
+        const button = event.submitter;
+        button.disabled = true;
+        try {
+          await api("/api/incidents/" + incident.id + "/postmortem", {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ markdown })
+          });
+          if (selectedIncident === incident) {
+            incident.postmortem = markdown;
+            incident.status = "completed";
+            await selectIncident(incident);
+            message.textContent = "Postmortem saved and incident marked completed.";
+          }
+        } catch (error) { showError(error); }
+        finally { button.disabled = false; }
+      });
+      document.querySelector("#export-postmortem").addEventListener("click", () => {
+        if (!postmortem.value.trim()) return;
+        const url = URL.createObjectURL(new Blob([postmortem.value], { type: "text/markdown" }));
+        const download = document.createElement("a");
+        download.href = url;
+        download.download = "postmortem-" + selectedIncident.id + ".md";
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
       async function selectIncident(incident) {
         selectedIncident = incident;
         document.querySelector("#github-deployment-results").replaceChildren();
+        postmortem.value = incident.postmortem || "";
+        approvedPostmortem.checked = false;
+        renderAnalysis(null);
         renderEvidence([]);
         sessionStorage.setItem("incident-lens-selected-incident", incident.id);
         document.querySelector("#evidence-panel").open = false;

@@ -32,6 +32,7 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			return
 		}
 		incident.Changes = nil
+		incident.Postmortem = ""
 		saved, err := store.Create(c.Request.Context(), auth.OwnerSub(c), incident)
 		if err != nil {
 			writeError(c, err)
@@ -97,6 +98,25 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			return
 		}
 		c.JSON(http.StatusCreated, change)
+	})
+	routes.PUT("/:id/postmortem", func(c *gin.Context) {
+		id, ok := incidentID(c)
+		if !ok {
+			return
+		}
+		var body struct {
+			Markdown string `json:"markdown"`
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 128<<10)
+		if c.ShouldBindJSON(&body) != nil || strings.TrimSpace(body.Markdown) == "" || len(body.Markdown) > 20_000 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "provide a reviewed postmortem of up to 20,000 bytes"})
+			return
+		}
+		if err := store.SavePostmortem(c.Request.Context(), auth.OwnerSub(c), id, body.Markdown); err != nil {
+			writeError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
 	})
 	routes.PUT("/:id", func(c *gin.Context) {
 		id, ok := incidentID(c)

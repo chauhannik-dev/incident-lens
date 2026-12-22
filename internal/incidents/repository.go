@@ -192,3 +192,15 @@ func (r *Repository) AddChange(ctx context.Context, owner string, id bson.Object
 	}
 	return err
 }
+
+func (r *Repository) SavePostmortem(ctx context.Context, owner string, id bson.ObjectID, markdown string) error {
+	if err := validateOwner(owner); err != nil {
+		return err
+	}
+	result, err := r.collection.UpdateOne(ctx, bson.M{"_id": id, "auth0_sub": owner},
+		bson.M{"$set": bson.M{"postmortem": markdown, "status": "completed", "updated_at": time.Now().UTC()}})
+	if err == nil && result.MatchedCount == 0 {
+		return ErrNotFound
+	}
+	return err
+}

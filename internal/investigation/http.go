@@ -73,6 +73,20 @@ func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.Handl
 		c.JSON(http.StatusCreated, item)
 	}))
 
+	routes.GET("/incidents/:id/similar", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
+		ctx, owner := c.Request.Context(), auth.OwnerSub(c)
+		current, err := service.incidents.GetByID(ctx, owner, id)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		candidates, err := service.incidents.ListByOwner(ctx, owner)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, matchIncidents(current, candidates))
+	}))
 	routes.GET("/incidents/:id/analyses", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
 		owner := auth.OwnerSub(c)
 		if _, err := service.incidents.GetByID(c.Request.Context(), owner, id); err != nil {

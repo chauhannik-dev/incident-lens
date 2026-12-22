@@ -206,6 +206,7 @@
                     <button type="button" class="secondary" id="export-postmortem">Export Markdown</button>
                   </form>
                 </section></details>
+                <details id="incident-memory"><summary>Similar resolved incidents</summary><section class="detail-section"><ul id="memory-results"></ul></section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
@@ -622,9 +623,37 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
 
+      async function loadMemory(incident) {
+        const list = document.querySelector("#memory-results");
+        list.textContent = "Searching resolved incidents…";
+        try {
+          const matches = await api("/api/incidents/" + incident.id + "/similar");
+          if (selectedIncident !== incident) return;
+          list.replaceChildren();
+          for (const match of matches) {
+            const row = document.createElement("li");
+            const open = document.createElement("button");
+            open.type = "button";
+            open.className = "secondary";
+            open.textContent = match.incident.title;
+            open.addEventListener("click", () => selectIncident(match.incident));
+            const reason = document.createElement("p");
+            reason.textContent = [match.same_service ? "Same service" : "", ...match.matched_terms].filter(Boolean).join(" · ");
+            row.append(open, reason);
+            list.append(row);
+          }
+          if (!matches.length) list.textContent = "No matching resolved incidents with saved postmortems.";
+        } catch (error) { if (selectedIncident === incident) list.textContent = error.message; }
+      }
+
+      document.querySelector("#incident-memory").addEventListener("toggle", event => {
+        if (event.currentTarget.open && selectedIncident) loadMemory(selectedIncident);
+      });
+
       async function selectIncident(incident) {
         selectedIncident = incident;
         document.querySelector("#github-deployment-results").replaceChildren();
+        if (document.querySelector("#incident-memory").open) loadMemory(incident);
         postmortem.value = incident.postmortem || "";
         approvedPostmortem.checked = false;
         renderAnalysis(null);

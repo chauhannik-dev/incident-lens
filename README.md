@@ -233,6 +233,15 @@ See that folder's README for Loki ingestion and dashboard uploads. It is a separ
 local folder and is not included when cloning Incident Lens. The Go application
 continues to query hosted Loki using its existing read-only configuration.
 
+## Investigation features
+
+- Collect evidence once, or refresh to create a new snapshot. The latest 20 analyses can be compared, and citations open the snapshot used in their run.
+- The timeline combines logs, metric observations, trace observations and manually recorded deployments. Deployment timing is measured against the first collected log or window start. HTTPS deployment links can point to GitHub, CI or release records.
+- Import bounded JSON observations in the investigation workspace. A metric requires `kind`, `at` and `observation`. A trace also requires `from`, `to` and `outcome` (`ok` or `error`). Use RFC 3339 timestamps inside the incident window.
+- Review individual hypotheses, attach contradicting evidence from the run, and draft a Markdown postmortem from the selected analysis. Saving a reviewed postmortem marks the incident completed and makes it eligible for owner-scoped similarity search.
+- Open `/playground/` to replay bundled incidents without a sign-in or AI call.
+- Run `go run ./cmd/evaluate` for the synthetic baseline or `go run ./cmd/evaluate -ai` with `AI_API_KEY` and `AI_MODEL`. Load the resulting JSON under **Fixture evaluation**. Keyword matches and expected citation counts are proxies for review.
+
 ## Security and limitations
 
 - AI and Loki credentials are server-side only; the browser never receives them.

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"incident-lens/fixtures"
 	"incident-lens/internal/analysis"
 	"incident-lens/internal/auth"
 	"incident-lens/internal/config"
@@ -151,6 +152,14 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 	if err != nil {
 		panic(err)
 	}
+	router.GET("/playground/scenarios", func(c *gin.Context) {
+		scenarios, err := fixtures.Load()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load scenarios"})
+			return
+		}
+		c.JSON(http.StatusOK, scenarios)
+	})
 	staticServer := http.FileServer(http.FS(staticFS))
 	router.NoRoute(func(c *gin.Context) {
 		staticServer.ServeHTTP(c.Writer, c.Request)

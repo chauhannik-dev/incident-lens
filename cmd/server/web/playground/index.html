@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incident Lens playground</title>
+  <style>
+    :root { color-scheme: light dark; font: 100%/1.55 system-ui, sans-serif; }
+    body { max-width: 52rem; margin: 3rem auto; padding: 0 1.25rem; }
+    h1 { line-height: 1.15; }
+    button, select, textarea { font: inherit; padding: .5rem; }
+    textarea { display: block; box-sizing: border-box; width: 100%; margin: .5rem 0; }
+    section { border-block-start: 1px solid GrayText; padding-block: 1rem; }
+    li { padding-block: .3rem; }
+    #controls { display: flex; gap: .5rem; flex-wrap: wrap; }
+  </style>
+  <script src="/playground/playground.js" defer></script>
+</head>
+<body>
+  <header><a href="/">Incident Lens</a><h1>Incident playground</h1>
+  <p>Replay a synthetic outage, inspect the logs, and write down what you would check before reviewing the sample investigation.</p></header>
+  <main>
+    <label>Scenario <select id="scenario" disabled></select></label>
+    <p id="description" aria-live="polite">Loading scenarios…</p>
+    <section aria-label="Investigation">
+      <h2>Evidence</h2>
+      <ol id="logs" aria-live="polite"></ol>
+      <div id="controls">
+        <button id="next" disabled>Reveal next event</button>
+        <button id="replay" disabled>Replay from start</button>
+      </div>
+    </section>
+    <section>
+      <h2>Your investigation</h2>
+      <label for="hypothesis">What might explain the symptoms, and what evidence supports it?</label>
+      <textarea id="hypothesis" rows="4" maxlength="2000"></textarea>
+      <button id="reveal" disabled>Review sample investigation</button>
+      <article id="answer" aria-live="polite" hidden></article>
+    </section>
+  </main>
+</body>
+</html>

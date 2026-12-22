@@ -182,6 +182,10 @@
                   <button type="button" class="secondary" id="compare-runs">Compare</button>
                   <div id="run-comparison" class="analysis-layout" aria-live="polite"></div>
                 </section></details>
+                <details id="timeline-panel" open><summary>Incident timeline</summary><section class="detail-section">
+                  <label>Show <select id="timeline-filter"><option value="">All events</option><option value="window">Incident window</option><option value="log">Logs</option></select></label>
+                  <ol id="timeline-events"></ol>
+                </section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
@@ -254,7 +258,41 @@
         }
       }
 
+      let timelineEvidence = [];
+
+      function renderTimeline() {
+        const list = document.querySelector("#timeline-events");
+        list.replaceChildren();
+        if (!selectedIncident) return;
+        const events = [
+          { kind: "window", time: selectedIncident.starts_at, text: "Incident window started" },
+          { kind: "window", time: selectedIncident.ends_at, text: "Incident window ended" },
+          ...timelineEvidence.map(record => ({ kind: "log", time: record.timestamp, text: record.excerpt, id: record.id }))
+        ];
+        const filter = document.querySelector("#timeline-filter").value;
+        for (const event of events.sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
+          if (filter && event.kind !== filter) continue;
+          const row = document.createElement("li");
+          const time = document.createElement("time");
+          time.dateTime = event.time;
+          time.textContent = new Date(event.time).toLocaleString() + " · ";
+          const title = document.createElement(event.id ? "a" : "span");
+          title.textContent = event.text;
+          if (event.id) {
+            title.href = "#evidence-" + event.id;
+            title.addEventListener("click", () => { document.querySelector("#evidence-panel").open = true; });
+          }
+          row.append(time, title);
+          list.append(row);
+        }
+        if (!list.children.length) list.textContent = "No events match this filter.";
+      }
+
+      document.querySelector("#timeline-filter").addEventListener("change", renderTimeline);
+
       function renderEvidence(values) {
+        timelineEvidence = values || [];
+        renderTimeline();
         const list = document.querySelector("#evidence");
         list.replaceChildren();
         document.querySelector("#evidence-panel summary").textContent = `Collected evidence (${(values || []).length})`;
@@ -408,6 +446,7 @@
 
       async function selectIncident(incident) {
         selectedIncident = incident;
+        renderEvidence([]);
         sessionStorage.setItem("incident-lens-selected-incident", incident.id);
         document.querySelector("#evidence-panel").open = false;
         document.querySelector("#welcome").hidden = true;

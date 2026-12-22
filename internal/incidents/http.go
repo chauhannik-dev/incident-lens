@@ -31,6 +31,7 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			c.JSON(http.StatusBadRequest, gin.H{"error": "choose the configured Loki endpoint"})
 			return
 		}
+		incident.Changes = nil
 		saved, err := store.Create(c.Request.Context(), auth.OwnerSub(c), incident)
 		if err != nil {
 			writeError(c, err)

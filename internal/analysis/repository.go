@@ -94,3 +94,16 @@ func (r *Repository) ListByIncident(ctx context.Context, owner string, id bson.O
 	err = cursor.All(ctx, &items)
 	return items, err
 }
+
+func (r *Repository) SaveReview(ctx context.Context, owner string, id bson.ObjectID, index int, review Review) error {
+	if err := validateOwner(owner); err != nil {
+		return err
+	}
+	path := fmt.Sprintf("result.hypotheses.%d", index)
+	result, err := r.collection.UpdateOne(ctx, bson.M{"auth0_sub": owner, "_id": id, path: bson.M{"$exists": true}},
+		bson.M{"$set": bson.M{path + ".review": review}})
+	if err == nil && result.MatchedCount == 0 {
+		return mongo.ErrNoDocuments
+	}
+	return err
+}

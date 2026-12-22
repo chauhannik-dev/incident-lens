@@ -5,6 +5,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -119,6 +122,41 @@ func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.Handl
 		}
 		c.JSON(http.StatusOK, item)
 	}))
+	routes.PUT("/analyses/:analysisID/hypotheses/:index/review", func(c *gin.Context) {
+		id, idErr := bson.ObjectIDFromHex(c.Param("analysisID"))
+		index, indexErr := strconv.Atoi(c.Param("index"))
+		var review analysis.Review
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8192)
+		if idErr != nil || indexErr != nil || index < 0 || c.ShouldBindJSON(&review) != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid hypothesis review"})
+			return
+		}
+		review.Note = strings.TrimSpace(review.Note)
+		if !slices.Contains([]string{"investigating", "supported", "rejected", "confirmed", "inconclusive"}, review.Status) ||
+			len(review.Note) > 4000 || (review.Status == "confirmed" && review.Note == "") {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "choose a review status and explain confirmed findings"})
+			return
+		}
+		ctx, owner := c.Request.Context(), auth.OwnerSub(c)
+		item, err := service.analyses.GetByID(ctx, owner, id)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		if index >= len(item.Result.Hypotheses) {
+			writeInvestigationError(c, ErrNotFound)
+			return
+		}
+		if !review.CounterEvidenceID.IsZero() && !slices.Contains(item.EvidenceIDs, review.CounterEvidenceID) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "choose evidence from this analysis run"})
+			return
+		}
+		if err := service.analyses.SaveReview(ctx, owner, id, index, review); err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, review)
+	})
 	routes.POST("/analyses/:analysisID/feedback", func(c *gin.Context) {
 		id, err := bson.ObjectIDFromHex(c.Param("analysisID"))
 		if err != nil {

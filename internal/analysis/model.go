@@ -29,7 +29,14 @@ type Result struct {
 	NextChecks []string     `bson:"next_checks" json:"next_checks"`
 }
 
+type Review struct {
+	Status            string        `bson:"status" json:"status"`
+	Note              string        `bson:"note" json:"note"`
+	CounterEvidenceID bson.ObjectID `bson:"counter_evidence_id,omitempty" json:"counter_evidence_id,omitempty"`
+}
+
 type Hypothesis struct {
+	Review          *Review         `bson:"review,omitempty" json:"review,omitempty"`
 	Title           string          `bson:"title" json:"title"`
 	Explanation     string          `bson:"explanation" json:"explanation"`
 	Confidence      string          `bson:"confidence" json:"confidence"`

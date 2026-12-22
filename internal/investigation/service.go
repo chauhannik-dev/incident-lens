@@ -46,6 +46,7 @@ type EvidenceStore interface {
 }
 
 type AnalysisStore interface {
+	SaveReview(context.Context, string, bson.ObjectID, int, analysis.Review) error
 	ListByIncident(context.Context, string, bson.ObjectID) ([]analysis.Analysis, error)
 	Create(context.Context, string, analysis.Analysis) (analysis.Analysis, error)
 	LatestByIncident(context.Context, string, bson.ObjectID) (analysis.Analysis, error)

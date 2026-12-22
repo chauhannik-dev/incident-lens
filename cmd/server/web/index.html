@@ -392,7 +392,7 @@
         document.querySelector("#analysis-summary").textContent = item.result.summary;
         const hypotheses = document.querySelector("#hypotheses");
         hypotheses.replaceChildren();
-        for (const hypothesis of item.result.hypotheses) {
+        for (const [index, hypothesis] of item.result.hypotheses.entries()) {
           const card = document.createElement("section");
           card.className = "finding-card";
           const title = document.createElement("h4");
@@ -420,6 +420,42 @@
           }
           card.append(title, explanation, citations);
           addTextItemsToCard(card, "Counter-evidence", hypothesis.counter_evidence);
+          const reviewForm = document.createElement("form");
+          const status = document.createElement("select");
+          status.setAttribute("aria-label", "Hypothesis review status");
+          for (const value of ["investigating", "supported", "rejected", "confirmed", "inconclusive"]) {
+            status.add(new Option(value, value));
+          }
+          status.value = hypothesis.review?.status || "investigating";
+          const note = document.createElement("textarea");
+          note.setAttribute("aria-label", "Verification notes");
+          note.placeholder = "What did you check and find?";
+          note.maxLength = 1000;
+          note.value = hypothesis.review?.note || "";
+          const counter = document.createElement("select");
+          counter.setAttribute("aria-label", "Contradicting evidence citation");
+          counter.add(new Option("No contradicting citation", ""));
+          for (const id of item.evidence_ids) counter.add(new Option("Counter-evidence " + id, id));
+          const existing = hypothesis.review?.counter_evidence_id;
+          if (existing && existing !== "000000000000000000000000") counter.value = existing;
+          const save = document.createElement("button");
+          save.className = "secondary";
+          save.textContent = "Save verification";
+          reviewForm.append(status, note, counter, save);
+          reviewForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            save.disabled = true;
+            try {
+              const review = { status: status.value, note: note.value };
+              if (counter.value) review.counter_evidence_id = counter.value;
+              hypothesis.review = await api("/api/analyses/" + item.id + "/hypotheses/" + index + "/review", {
+                method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(review)
+              });
+              message.textContent = "Hypothesis verification saved.";
+            } catch (error) { showError(error); }
+            finally { save.disabled = false; }
+          });
+          card.append(reviewForm);
           hypotheses.append(card);
         }
         addTextItems(document.querySelector("#unknowns"), item.result.unknowns);

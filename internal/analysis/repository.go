@@ -79,3 +79,18 @@ func validateOwner(owner string) error {
 	}
 	return nil
 }
+
+func (r *Repository) ListByIncident(ctx context.Context, owner string, id bson.ObjectID) ([]Analysis, error) {
+	if err := validateOwner(owner); err != nil {
+		return nil, err
+	}
+	cursor, err := r.collection.Find(ctx, bson.M{"auth0_sub": owner, "incident_id": id},
+		options.Find().SetLimit(20).SetSort(bson.D{{Key: "created_at", Value: -1}, {Key: "_id", Value: -1}}))
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+	items := []Analysis{}
+	err = cursor.All(ctx, &items)
+	return items, err
+}

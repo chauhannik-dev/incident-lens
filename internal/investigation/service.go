@@ -38,12 +38,15 @@ type IncidentStore interface {
 }
 
 type EvidenceStore interface {
-	ReplaceForIncident(context.Context, string, bson.ObjectID, []evidence.Evidence) ([]evidence.Evidence, error)
+	SaveSnapshot(context.Context, string, bson.ObjectID, []evidence.Evidence) ([]evidence.Evidence, error)
 	ListByIncident(context.Context, string, bson.ObjectID) ([]evidence.Evidence, error)
+	Snapshot(context.Context, string, bson.ObjectID, bson.ObjectID) ([]evidence.Evidence, error)
+	Legacy(context.Context, string, bson.ObjectID) ([]evidence.Evidence, error)
 	DeleteByIncident(context.Context, string, bson.ObjectID) error
 }
 
 type AnalysisStore interface {
+	ListByIncident(context.Context, string, bson.ObjectID) ([]analysis.Analysis, error)
 	Create(context.Context, string, analysis.Analysis) (analysis.Analysis, error)
 	LatestByIncident(context.Context, string, bson.ObjectID) (analysis.Analysis, error)
 	GetByID(context.Context, string, bson.ObjectID) (analysis.Analysis, error)
@@ -133,7 +136,7 @@ func (s *Service) Reset(ctx context.Context, owner string) ([]incidents.Incident
 	return s.Seed(ctx, owner)
 }
 
-func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID bson.ObjectID) ([]evidence.Evidence, error) {
+func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID bson.ObjectID, refresh bool) ([]evidence.Evidence, error) {
 	incident, err := s.incidents.GetByID(ctx, owner, incidentID)
 	if errors.Is(err, incidents.ErrNotFound) {
 		return nil, ErrNotFound
@@ -145,7 +148,7 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 	if err != nil {
 		return nil, fmt.Errorf("check stored incident evidence: %w", err)
 	}
-	if len(current) > 0 {
+	if len(current) > 0 && !refresh {
 		return current, nil
 	}
 	if incident.SourceMode == "loki" {
@@ -153,7 +156,7 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 		if err != nil {
 			return nil, err
 		}
-		return s.evidence.ReplaceForIncident(ctx, owner, incidentID, records)
+		return s.evidence.SaveSnapshot(ctx, owner, incidentID, records)
 	}
 	scenario, ok := s.scenarioFor(incident)
 	if !ok {
@@ -172,7 +175,7 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 			Labels: map[string]string{"service": incident.Service, "scenario": scenario.Key},
 		}
 	}
-	return s.evidence.ReplaceForIncident(ctx, owner, incidentID, records)
+	return s.evidence.SaveSnapshot(ctx, owner, incidentID, records)
 }
 
 func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.ObjectID, mode string) (analysis.Analysis, error) {
@@ -218,7 +221,7 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 			return analysis.Analysis{}, err
 		}
 		return s.analyses.Create(ctx, owner, analysis.Analysis{
-			IncidentID: incidentID, Provider: "ai",
+			IncidentID: incidentID, SnapshotID: items[0].SnapshotID, Provider: "ai",
 			Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
 			LatencyMillis: time.Since(started).Milliseconds(), InputTokens: inputTokens, OutputTokens: outputTokens,
 		})
@@ -249,7 +252,7 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 		Unknowns: []string{scenario.Unknown}, NextChecks: []string{scenario.NextCheck},
 	}
 	return s.analyses.Create(ctx, owner, analysis.Analysis{
-		IncidentID: incidentID, Provider: "fixture", Model: "deterministic-sample",
+		IncidentID: incidentID, SnapshotID: items[0].SnapshotID, Provider: "fixture", Model: "deterministic-sample",
 		Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
 	})
 }

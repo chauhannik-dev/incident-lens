@@ -7,6 +7,7 @@ import (
 )
 
 type Evidence struct {
+	SnapshotID      bson.ObjectID     `bson:"snapshot_id,omitempty" json:"snapshot_id,omitempty"`
 	ID              bson.ObjectID     `bson:"_id,omitempty" json:"id"`
 	OwnerSub        string            `bson:"auth0_sub" json:"-"`
 	IncidentID      bson.ObjectID     `bson:"incident_id" json:"incident_id"`

@@ -16,6 +16,11 @@ func (m *Mongo) EnsureIndexes(ctx context.Context) error {
 		keys       bson.D
 	}{
 		{
+			collection: "evidence_snapshots",
+			name:       "owner_incident_snapshot_time",
+			keys:       bson.D{{Key: "auth0_sub", Value: 1}, {Key: "incident_id", Value: 1}, {Key: "created_at", Value: -1}, {Key: "_id", Value: -1}},
+		},
+		{
 			collection: "evidence",
 			name:       "owner_incident_timestamp",
 			keys: bson.D{

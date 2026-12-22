@@ -11,6 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"incident-lens/internal/analysis"
 	"incident-lens/internal/auth"
+	"incident-lens/internal/evidence"
 	"incident-lens/internal/incidents"
 )
 
@@ -33,12 +34,12 @@ func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.Handl
 		c.JSON(http.StatusOK, gin.H{"incidents": items})
 	})
 	routes.POST("/incidents/:id/evidence", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
-		items, err := service.CollectEvidence(c.Request.Context(), auth.OwnerSub(c), id)
+		items, err := service.CollectEvidence(c.Request.Context(), auth.OwnerSub(c), id, c.Query("refresh") == "true")
 		if err != nil {
 			writeInvestigationError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"evidence": items, "count": len(items), "source": "fixture"})
+		c.JSON(http.StatusOK, gin.H{"evidence": items, "count": len(items)})
 	}))
 	routes.GET("/incidents/:id/evidence", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
 		items, err := service.ListEvidence(c.Request.Context(), auth.OwnerSub(c), id)
@@ -67,6 +68,48 @@ func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.Handl
 			return
 		}
 		c.JSON(http.StatusCreated, item)
+	}))
+
+	routes.GET("/incidents/:id/analyses", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
+		owner := auth.OwnerSub(c)
+		if _, err := service.incidents.GetByID(c.Request.Context(), owner, id); err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		items, err := service.analyses.ListByIncident(c.Request.Context(), owner, id)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, items)
+	}))
+	routes.GET("/incidents/:id/analyses/:analysisID/evidence", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
+		analysisID, err := bson.ObjectIDFromHex(c.Param("analysisID"))
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid analysis ID"})
+			return
+		}
+		ctx, owner := c.Request.Context(), auth.OwnerSub(c)
+		item, err := service.analyses.GetByID(ctx, owner, analysisID)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		if item.IncidentID != id {
+			writeInvestigationError(c, ErrNotFound)
+			return
+		}
+		var records []evidence.Evidence
+		if item.SnapshotID.IsZero() {
+			records, err = service.evidence.Legacy(ctx, owner, id)
+		} else {
+			records, err = service.evidence.Snapshot(ctx, owner, id, item.SnapshotID)
+		}
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"evidence": records})
 	}))
 	routes.GET("/incidents/:id/analyses/latest", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
 		item, err := service.LatestAnalysis(c.Request.Context(), auth.OwnerSub(c), id)

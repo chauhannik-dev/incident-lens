@@ -173,9 +173,15 @@
               </div><div class="button-row"><button class="primary" type="submit">Create incident</button></div>
             </form>
             <article id="details" class="panel" hidden>
-              <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div></header>
+              <header class="incident-header"><p class="eyebrow">Incident overview</p><h2 id="incident-title"></h2><p id="incident-description" class="incident-description"></p><div id="incident-meta" class="meta-pills"></div><div class="incident-actions"><button id="collect" class="secondary">Collect evidence</button><button id="refresh-evidence" class="secondary">Refresh evidence</button><button id="analyze" class="primary">Run sample analysis</button><button id="analyze-ai" class="primary" hidden>Run AI analysis</button></div></header>
               <div class="detail-grid">
                 <section id="analysis" class="detail-section" hidden><p class="eyebrow" id="analysis-heading">Analysis</p><h3 id="analysis-summary"></h3><div class="analysis-layout"><section><div id="hypotheses"></div></section><section class="analysis-side"><div><h4>Unknowns</h4><ul id="unknowns"></ul></div><div><h4>Safe next checks</h4><ul id="next-checks"></ul></div><div class="button-row"><button id="helpful" class="secondary">Helpful</button><button id="correction" class="secondary">Needs correction</button></div></section></div></section>
+                <details><summary>Analysis history</summary><section class="detail-section">
+                  <label>Compare run <select id="history-first"></select></label>
+                  <label>With <select id="history-second"></select></label>
+                  <button type="button" class="secondary" id="compare-runs">Compare</button>
+                  <div id="run-comparison" class="analysis-layout" aria-live="polite"></div>
+                </section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
@@ -288,7 +294,17 @@
             const link = document.createElement("a");
             link.href = `#evidence-${id}`;
             link.textContent = `${id} `;
-            link.addEventListener("click", () => { document.querySelector("#evidence-panel").open = true; });
+            link.addEventListener("click", async (event) => {
+              event.preventDefault();
+              const incident = selectedIncident;
+              try {
+                const data = await api(`/api/incidents/${incident.id}/analyses/${item.id}/evidence`);
+                if (selectedIncident !== incident) return;
+                renderEvidence(data.evidence);
+                document.querySelector("#evidence-panel").open = true;
+                document.getElementById(`evidence-${id}`)?.scrollIntoView({ block: "center" });
+              } catch (error) { showError(error); }
+            });
             citations.append(link);
           }
           card.append(title, explanation, citations);
@@ -341,6 +357,55 @@
         }
       }
 
+      let analysisRuns = [];
+
+      async function loadRuns(incident) {
+        const runs = await api("/api/incidents/" + incident.id + "/analyses");
+        if (selectedIncident !== incident) return;
+        analysisRuns = runs;
+        for (const selector of ["#history-first", "#history-second"]) {
+          const select = document.querySelector(selector);
+          select.replaceChildren(...runs.map(run => new Option(
+            new Date(run.created_at).toLocaleString() + " · " + run.provider, run.id
+          )));
+        }
+        document.querySelector("#history-second").selectedIndex = runs.length > 1 ? 1 : -1;
+        document.querySelector("#compare-runs").disabled = runs.length < 2;
+        document.querySelector("#run-comparison").textContent = runs.length < 2 ? "Run two analyses to compare them." : "";
+      }
+
+      document.querySelector("#compare-runs").addEventListener("click", () => {
+        const output = document.querySelector("#run-comparison");
+        output.replaceChildren();
+        for (const selector of ["#history-first", "#history-second"]) {
+          const run = analysisRuns.find(item => item.id === document.querySelector(selector).value);
+          if (!run) continue;
+          const card = document.createElement("section");
+          const time = document.createElement("h4");
+          time.textContent = new Date(run.created_at).toLocaleString() + " · " + run.provider;
+          const summary = document.createElement("p");
+          summary.textContent = run.result.summary;
+          card.append(time, summary);
+          addTextItemsToCard(card, "Hypotheses", run.result.hypotheses.map(h => h.title + " (" + h.confidence + ")"));
+          addTextItemsToCard(card, "Unknowns", run.result.unknowns);
+          output.append(card);
+        }
+      });
+
+      document.querySelector("#refresh-evidence").addEventListener("click", async (event) => {
+        const incident = selectedIncident;
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const data = await api("/api/incidents/" + incident.id + "/evidence?refresh=true", { method: "POST" });
+          if (selectedIncident !== incident) return;
+          renderEvidence(data.evidence);
+          document.querySelector("#evidence-panel").open = true;
+          message.textContent = "Collected " + data.count + " records in a new snapshot.";
+        } catch (error) { showError(error); }
+        finally { button.disabled = false; }
+      });
+
       async function selectIncident(incident) {
         selectedIncident = incident;
         sessionStorage.setItem("incident-lens-selected-incident", incident.id);
@@ -360,7 +425,10 @@
         }
         await loadIncidents();
         const data = await api(`/api/incidents/${incident.id}/evidence`);
+        if (selectedIncident !== incident) return;
         renderEvidence(data.evidence);
+        await loadRuns(incident);
+        if (selectedIncident !== incident) return;
         try {
           renderAnalysis(await api(`/api/incidents/${incident.id}/analyses/latest`));
         } catch {
@@ -441,11 +509,11 @@
         try { const data = await api(`/api/incidents/${selectedIncident.id}/evidence`, { method: "POST" }); renderEvidence(data.evidence); document.querySelector("#evidence-panel").open = true; message.textContent = `Collected ${data.count} ${selectedIncident.source_mode === "loki" ? "Loki" : "fixture"} records.`; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze").addEventListener("click", async () => {
-        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "sample" }) }); renderAnalysis(item); await loadRuns(selectedIncident); document.querySelector("#evidence-panel").open = false; message.textContent = "Sample analysis complete. Review each cited log before acting."; } catch (error) { showError(error); }
       });
       document.querySelector("#analyze-ai").addEventListener("click", async () => {
         if (!window.confirm("AI analysis sends the incident description and selected evidence excerpts to the configured analysis service. Use synthetic or redacted logs. Continue?")) return;
-        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); document.querySelector("#evidence-panel").open = false; message.textContent = "AI analysis complete. Verify each cited log."; } catch (error) { showError(error); }
+        try { const item = await api(`/api/incidents/${selectedIncident.id}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "ai" }) }); renderAnalysis(item); await loadRuns(selectedIncident); document.querySelector("#evidence-panel").open = false; message.textContent = "AI analysis complete. Verify each cited log."; } catch (error) { showError(error); }
       });
       document.querySelector("#helpful").addEventListener("click", () => saveFeedback("helpful"));
       document.querySelector("#correction").addEventListener("click", () => saveFeedback("needs_correction"));

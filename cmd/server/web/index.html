@@ -183,7 +183,7 @@
                   <div id="run-comparison" class="analysis-layout" aria-live="polite"></div>
                 </section></details>
                 <details id="timeline-panel" open><summary>Incident timeline</summary><section class="detail-section">
-                  <label>Show <select id="timeline-filter"><option value="">All events</option><option value="window">Incident window</option><option value="log">Logs</option><option value="deployment">Deployments</option></select></label>
+                  <label>Show <select id="timeline-filter"><option value="">All events</option><option value="window">Incident window</option><option value="log">Logs</option><option value="deployment">Deployments</option><option value="metric">Metrics</option><option value="trace">Traces</option></select></label>
                   <p id="change-correlation"></p><ol id="timeline-events"></ol>
                   <form id="add-change">
                     <label>Deployment <input name="title" maxlength="160" required placeholder="Release or change"></label>
@@ -207,6 +207,13 @@
                   </form>
                 </section></details>
                 <details id="incident-memory"><summary>Similar resolved incidents</summary><section class="detail-section"><ul id="memory-results"></ul></section></details>
+                <details><summary>Import metrics and traces</summary><section class="detail-section">
+                  <form id="telemetry-import">
+                    <p>Paste a JSON array with up to 20 observations. Import replaces previous metrics and traces for this incident and preserves logs.</p>
+                    <label>Observations JSON <textarea name="observations" rows="6" required></textarea></label>
+                    <button class="secondary">Import telemetry</button>
+                  </form>
+                </section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
             </article>
@@ -289,7 +296,7 @@
           { kind: "window", time: selectedIncident.starts_at, text: "Incident window started" },
           { kind: "window", time: selectedIncident.ends_at, text: "Incident window ended" },
           ...(selectedIncident.changes || []).map(change => ({ kind: "deployment", time: change.at, text: change.title, url: change.url })),
-          ...timelineEvidence.map(record => ({ kind: /^deploy\b/i.test(record.excerpt) ? "deployment" : "log", time: record.timestamp, text: record.excerpt, id: record.id }))
+          ...timelineEvidence.map(record => ({ kind: /^deploy\b/i.test(record.excerpt) ? "deployment" : ["metric", "trace"].includes(record.source_type) ? record.source_type : "log", time: record.timestamp, text: record.excerpt, id: record.id }))
         ];
         const firstLog = events.filter(event => event.kind === "log").sort((a, b) => Date.parse(a.time) - Date.parse(b.time))[0];
         const anchor = Date.parse(firstLog?.time || selectedIncident.starts_at);
@@ -369,6 +376,24 @@
             form.reset();
             renderTimeline();
           }
+        } catch (error) { showError(error); }
+        finally { button.disabled = false; }
+      });
+
+      document.querySelector("#telemetry-import").addEventListener("submit", async event => {
+        event.preventDefault();
+        const incident = selectedIncident;
+        const form = event.currentTarget;
+        const button = event.submitter;
+        button.disabled = true;
+        try {
+          const observations = JSON.parse(form.elements.observations.value);
+          const data = await api("/api/incidents/" + incident.id + "/telemetry", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(observations)
+          });
+          if (selectedIncident !== incident) return;
+          renderEvidence(data.evidence);
+          message.textContent = "Telemetry saved in a new evidence snapshot.";
         } catch (error) { showError(error); }
         finally { button.disabled = false; }
       });
@@ -654,6 +679,10 @@
         selectedIncident = incident;
         document.querySelector("#github-deployment-results").replaceChildren();
         if (document.querySelector("#incident-memory").open) loadMemory(incident);
+        document.querySelector("#telemetry-import").elements.observations.placeholder = JSON.stringify([
+          { kind: "metric", at: incident.starts_at, observation: "Checkout p95 latency reached 3800 ms" },
+          { kind: "trace", at: incident.starts_at, observation: "Connection acquisition timed out", from: incident.service, to: "database", outcome: "error" }
+        ], null, 2);
         postmortem.value = incident.postmortem || "";
         approvedPostmortem.checked = false;
         renderAnalysis(null);

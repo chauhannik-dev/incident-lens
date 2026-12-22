@@ -170,11 +170,32 @@ var (
 	mongoURI   = regexp.MustCompile(`(?i)mongodb(?:\+srv)?://[^:@/\s]+:[^@/\s]+@[^\s]+`)
 )
 
+// Put one observation of each telemetry kind within the excerpt budget before adding logs.
+func prioritizeTelemetry(records []evidence.Evidence) []evidence.Evidence {
+	ordered := make([]evidence.Evidence, 0, len(records))
+	first := make(map[string]int)
+	for i, record := range records {
+		if record.SourceType != "metric" && record.SourceType != "trace" {
+			continue
+		}
+		if _, exists := first[record.SourceType]; !exists {
+			ordered = append(ordered, record)
+			first[record.SourceType] = i
+		}
+	}
+	for i, record := range records {
+		if index, exists := first[record.SourceType]; !exists || index != i {
+			ordered = append(ordered, record)
+		}
+	}
+	return ordered
+}
+
 func compactEvidence(records []evidence.Evidence) ([]modelEvidence, map[string]bson.ObjectID) {
 	items := make([]modelEvidence, 0, min(len(records), 50))
 	allowed := make(map[string]bson.ObjectID)
 	used := 0
-	for _, record := range records {
+	for _, record := range prioritizeTelemetry(records) {
 		if len(items) == 50 || used >= 12000 {
 			break
 		}

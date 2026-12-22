@@ -44,6 +44,20 @@ func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.Handl
 		}
 		c.JSON(http.StatusOK, gin.H{"evidence": items, "count": len(items)})
 	}))
+	routes.POST("/incidents/:id/telemetry", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
+		var observations []TelemetryObservation
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
+		if c.ShouldBindJSON(&observations) != nil {
+			writeInvestigationError(c, ErrInvalidTelemetry)
+			return
+		}
+		items, err := service.ImportTelemetry(c.Request.Context(), auth.OwnerSub(c), id, observations)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		c.JSON(http.StatusCreated, gin.H{"evidence": items})
+	}))
 	routes.GET("/incidents/:id/evidence", withIncidentID(func(c *gin.Context, id bson.ObjectID) {
 		items, err := service.ListEvidence(c.Request.Context(), auth.OwnerSub(c), id)
 		if err != nil {
@@ -210,7 +224,7 @@ func writeInvestigationError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound), errors.Is(err, incidents.ErrNotFound), errors.Is(err, mongo.ErrNoDocuments):
 		c.JSON(http.StatusNotFound, gin.H{"error": "resource not found"})
-	case errors.Is(err, ErrInvalidFeedback), errors.Is(err, ErrUnsupportedSource), errors.Is(err, ErrEvidenceUnavailable), errors.Is(err, ErrInvalidAnalysisMode), errors.Is(err, ErrSampleUnavailable):
+	case errors.Is(err, ErrInvalidTelemetry), errors.Is(err, ErrInvalidFeedback), errors.Is(err, ErrUnsupportedSource), errors.Is(err, ErrEvidenceUnavailable), errors.Is(err, ErrInvalidAnalysisMode), errors.Is(err, ErrSampleUnavailable):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrLokiNotConfigured):
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "LOKI_NOT_CONFIGURED", "message": "Live Loki collection is not configured. Choose Fixture mode or configure Loki on the server."})

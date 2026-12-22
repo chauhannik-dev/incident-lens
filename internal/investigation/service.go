@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -65,16 +67,17 @@ type AIUsageStore interface {
 }
 
 type Service struct {
-	incidents IncidentStore
-	evidence  EvidenceStore
-	analyses  AnalysisStore
-	feedback  FeedbackStore
-	scenarios []fixtures.Scenario
-	model     analysis.Analyzer
-	modelName string
-	loki      *LokiSource
-	aiSlots   chan struct{}
-	usage     AIUsageStore
+	evidenceLocks [64]sync.Mutex
+	incidents     IncidentStore
+	evidence      EvidenceStore
+	analyses      AnalysisStore
+	feedback      FeedbackStore
+	scenarios     []fixtures.Scenario
+	model         analysis.Analyzer
+	modelName     string
+	loki          *LokiSource
+	aiSlots       chan struct{}
+	usage         AIUsageStore
 }
 
 func New(incidentStore IncidentStore, evidenceStore EvidenceStore, analysisStore AnalysisStore, feedbackStore FeedbackStore, model analysis.Analyzer, modelName string, loki *LokiSource, usage AIUsageStore) (*Service, error) {
@@ -112,7 +115,21 @@ func (s *Service) Seed(ctx context.Context, owner string) ([]incidents.Incident,
 	return s.incidents.ListByOwner(ctx, owner)
 }
 
+// Lock collection and import per owner so read-modify-write snapshots cannot
+// overwrite another request on the same service instance.
+func (s *Service) lockEvidence(owner string) func() {
+	hash := fnv.New32a()
+	_, _ = hash.Write([]byte(owner))
+	lock := &s.evidenceLocks[hash.Sum32()%uint32(len(s.evidenceLocks))]
+	lock.Lock()
+	return lock.Unlock
+}
+
 func (s *Service) Reset(ctx context.Context, owner string) ([]incidents.Incident, error) {
+	defer s.lockEvidence(owner)()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	items, err := s.incidents.ListFixturesByOwner(ctx, owner)
 	if err != nil {
 		return nil, fmt.Errorf("list incidents for demo reset: %w", err)
@@ -138,6 +155,10 @@ func (s *Service) Reset(ctx context.Context, owner string) ([]incidents.Incident
 }
 
 func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID bson.ObjectID, refresh bool) ([]evidence.Evidence, error) {
+	defer s.lockEvidence(owner)()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	incident, err := s.incidents.GetByID(ctx, owner, incidentID)
 	if errors.Is(err, incidents.ErrNotFound) {
 		return nil, ErrNotFound
@@ -149,7 +170,13 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 	if err != nil {
 		return nil, fmt.Errorf("check stored incident evidence: %w", err)
 	}
-	if len(current) > 0 && !refresh {
+	telemetry := make([]evidence.Evidence, 0, len(current))
+	for _, record := range current {
+		if record.SourceType == "metric" || record.SourceType == "trace" {
+			telemetry = append(telemetry, record)
+		}
+	}
+	if len(current) > len(telemetry) && !refresh {
 		return current, nil
 	}
 	if incident.SourceMode == "loki" {
@@ -157,7 +184,7 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 		if err != nil {
 			return nil, err
 		}
-		return s.evidence.SaveSnapshot(ctx, owner, incidentID, records)
+		return s.evidence.SaveSnapshot(ctx, owner, incidentID, append(records, telemetry...))
 	}
 	scenario, ok := s.scenarioFor(incident)
 	if !ok {
@@ -176,7 +203,7 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 			Labels: map[string]string{"service": incident.Service, "scenario": scenario.Key},
 		}
 	}
-	return s.evidence.SaveSnapshot(ctx, owner, incidentID, records)
+	return s.evidence.SaveSnapshot(ctx, owner, incidentID, append(records, telemetry...))
 }
 
 func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.ObjectID, mode string) (analysis.Analysis, error) {
@@ -239,10 +266,18 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 	}
 	hypothesisEvidence := make([]bson.ObjectID, 0, len(scenario.SupportingLogs))
 	for _, index := range scenario.SupportingLogs {
-		if index < 0 || index >= len(items) {
-			return analysis.Analysis{}, fmt.Errorf("fixture %q contains an invalid evidence reference", scenario.Key)
+		reference := fmt.Sprintf("fixture:%s:%d", scenario.Key, index)
+		match := bson.NilObjectID
+		for _, item := range items {
+			if item.SourceReference == reference {
+				match = item.ID
+				break
+			}
 		}
-		hypothesisEvidence = append(hypothesisEvidence, items[index].ID)
+		if match.IsZero() {
+			return analysis.Analysis{}, ErrEvidenceUnavailable
+		}
+		hypothesisEvidence = append(hypothesisEvidence, match)
 	}
 	result := analysis.Result{
 		Summary: scenario.Summary,

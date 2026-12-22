@@ -3,7 +3,9 @@ package incidents
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -47,6 +49,53 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			return
 		}
 		c.JSON(http.StatusOK, incident)
+	})
+	routes.GET("/:id/github-deployments", func(c *gin.Context) {
+		id, ok := incidentID(c)
+		if !ok {
+			return
+		}
+		ctx := c.Request.Context()
+		incident, err := store.GetByID(ctx, auth.OwnerSub(c), id)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		items, err := githubDeployments(ctx, c.Query("repository"), incident)
+		if errors.Is(err, errInvalidGitHubRepo) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "GitHub deployment lookup failed. Check repository visibility or retry later."})
+			return
+		}
+		c.JSON(http.StatusOK, items)
+	})
+	routes.POST("/:id/changes", func(c *gin.Context) {
+		id, err := bson.ObjectIDFromHex(c.Param("id"))
+		var change Change
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+		if err != nil || c.ShouldBindJSON(&change) != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid deployment"})
+			return
+		}
+		change.Title = strings.TrimSpace(change.Title)
+		link, err := url.Parse(change.URL)
+		if change.Title == "" || len(change.Title) > 160 || change.At.IsZero() || change.At.After(time.Now().Add(time.Minute)) ||
+			len(change.URL) > 500 || (change.URL != "" && (err != nil || link.Scheme != "https" || link.Host == "" || link.User != nil)) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "provide a title, a past deployment time, and an optional HTTPS link"})
+			return
+		}
+		if err := store.AddChange(c.Request.Context(), auth.OwnerSub(c), id, change); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "incident not found"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save deployment"})
+			return
+		}
+		c.JSON(http.StatusCreated, change)
 	})
 	routes.PUT("/:id", func(c *gin.Context) {
 		id, ok := incidentID(c)

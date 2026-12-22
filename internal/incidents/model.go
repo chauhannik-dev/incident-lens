@@ -6,7 +6,14 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
+type Change struct {
+	At    time.Time `bson:"at" json:"at"`
+	Title string    `bson:"title" json:"title"`
+	URL   string    `bson:"url,omitempty" json:"url,omitempty"`
+}
+
 type Incident struct {
+	Changes     []Change      `bson:"changes,omitempty" json:"changes,omitempty"`
 	ID          bson.ObjectID `bson:"_id,omitempty" json:"id"`
 	OwnerSub    string        `bson:"auth0_sub" json:"-"`
 	Title       string        `bson:"title" json:"title"`

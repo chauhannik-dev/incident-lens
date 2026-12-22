@@ -183,8 +183,19 @@
                   <div id="run-comparison" class="analysis-layout" aria-live="polite"></div>
                 </section></details>
                 <details id="timeline-panel" open><summary>Incident timeline</summary><section class="detail-section">
-                  <label>Show <select id="timeline-filter"><option value="">All events</option><option value="window">Incident window</option><option value="log">Logs</option></select></label>
-                  <ol id="timeline-events"></ol>
+                  <label>Show <select id="timeline-filter"><option value="">All events</option><option value="window">Incident window</option><option value="log">Logs</option><option value="deployment">Deployments</option></select></label>
+                  <p id="change-correlation"></p><ol id="timeline-events"></ol>
+                  <form id="add-change">
+                    <label>Deployment <input name="title" maxlength="160" required placeholder="Release or change"></label>
+                    <label>Deployed at <input name="at" type="datetime-local" required></label>
+                    <label>Deployment link <input name="url" type="url" maxlength="500" placeholder="https://github.com/…"></label>
+                    <button class="secondary">Add deployment</button>
+                  </form>
+                  <form id="github-deployments">
+                    <label>Public GitHub repository <input name="repository" required placeholder="owner/repo"></label>
+                    <button class="secondary">Find GitHub deployments</button>
+                  </form>
+                  <ul id="github-deployment-results" aria-live="polite"></ul>
                 </section></details>
                 <details id="evidence-panel"><summary>Collected evidence</summary><section class="detail-section"><ul id="evidence"></ul></section></details>
               </div>
@@ -267,8 +278,17 @@
         const events = [
           { kind: "window", time: selectedIncident.starts_at, text: "Incident window started" },
           { kind: "window", time: selectedIncident.ends_at, text: "Incident window ended" },
-          ...timelineEvidence.map(record => ({ kind: "log", time: record.timestamp, text: record.excerpt, id: record.id }))
+          ...(selectedIncident.changes || []).map(change => ({ kind: "deployment", time: change.at, text: change.title, url: change.url })),
+          ...timelineEvidence.map(record => ({ kind: /^deploy\b/i.test(record.excerpt) ? "deployment" : "log", time: record.timestamp, text: record.excerpt, id: record.id }))
         ];
+        const firstLog = events.filter(event => event.kind === "log").sort((a, b) => Date.parse(a.time) - Date.parse(b.time))[0];
+        const anchor = Date.parse(firstLog?.time || selectedIncident.starts_at);
+        const recent = events.filter(event => event.kind === "deployment" && Date.parse(event.time) <= anchor)
+          .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
+        document.querySelector("#change-correlation").textContent = recent
+          ? recent.text + " · " + Math.round((anchor - Date.parse(recent.time)) / 60000) +
+            " min before " + (firstLog ? "the first collected log" : "the incident window") + ". Timing alone cannot establish cause."
+          : "";
         const filter = document.querySelector("#timeline-filter").value;
         for (const event of events.sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
           if (filter && event.kind !== filter) continue;
@@ -276,7 +296,8 @@
           const time = document.createElement("time");
           time.dateTime = event.time;
           time.textContent = new Date(event.time).toLocaleString() + " · ";
-          const title = document.createElement(event.id ? "a" : "span");
+          const title = document.createElement(event.id || event.url ? "a" : "span");
+          if (event.url) { title.href = event.url; title.target = "_blank"; title.rel = "noopener noreferrer"; }
           title.textContent = event.text;
           if (event.id) {
             title.href = "#evidence-" + event.id;
@@ -289,6 +310,58 @@
       }
 
       document.querySelector("#timeline-filter").addEventListener("change", renderTimeline);
+      document.querySelector("#github-deployments").addEventListener("submit", async event => {
+        event.preventDefault();
+        const incident = selectedIncident;
+        const repository = event.currentTarget.elements.repository.value.trim();
+        const button = event.submitter;
+        const list = document.querySelector("#github-deployment-results");
+        button.disabled = true;
+        try {
+          const deployments = await api("/api/incidents/" + incident.id + "/github-deployments?repository=" + encodeURIComponent(repository));
+          if (selectedIncident !== incident) return;
+          list.replaceChildren();
+          for (const deployment of deployments) {
+            const row = document.createElement("li");
+            const use = document.createElement("button");
+            use.type = "button";
+            use.className = "secondary";
+            use.textContent = "Use " + deployment.title + " · " + new Date(deployment.at).toLocaleString();
+            use.addEventListener("click", () => {
+              const form = document.querySelector("#add-change");
+              const at = new Date(deployment.at);
+              form.elements.title.value = deployment.title;
+              form.elements.at.value = new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+              form.elements.url.value = deployment.url;
+            });
+            row.append(use);
+            list.append(row);
+          }
+          if (!deployments.length) list.textContent = "No recent deployment records near this incident.";
+        } catch (error) { if (selectedIncident === incident) list.textContent = error.message; }
+        finally { button.disabled = false; }
+      });
+
+      document.querySelector("#add-change").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const incident = selectedIncident;
+        const data = new FormData(form);
+        const payload = { title: data.get("title"), at: new Date(data.get("at")).toISOString(), url: data.get("url") };
+        const button = form.querySelector("button");
+        button.disabled = true;
+        try {
+          const change = await api("/api/incidents/" + incident.id + "/changes", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+          });
+          if (selectedIncident === incident) {
+            incident.changes = [...(incident.changes || []), change].slice(-100);
+            form.reset();
+            renderTimeline();
+          }
+        } catch (error) { showError(error); }
+        finally { button.disabled = false; }
+      });
 
       function renderEvidence(values) {
         timelineEvidence = values || [];
@@ -446,6 +519,7 @@
 
       async function selectIncident(incident) {
         selectedIncident = incident;
+        document.querySelector("#github-deployment-results").replaceChildren();
         renderEvidence([]);
         sessionStorage.setItem("incident-lens-selected-incident", incident.id);
         document.querySelector("#evidence-panel").open = false;

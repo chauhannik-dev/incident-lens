@@ -7,6 +7,7 @@ import (
 )
 
 type Store interface {
+	AddChange(context.Context, string, bson.ObjectID, Change) error
 	Create(ctx context.Context, ownerSub string, incident Incident) (Incident, error)
 	GetByID(ctx context.Context, ownerSub string, id bson.ObjectID) (Incident, error)
 	ListByOwner(ctx context.Context, ownerSub string) ([]Incident, error)

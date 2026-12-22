@@ -180,3 +180,15 @@ func (r *Repository) Delete(ctx context.Context, ownerSub string, id bson.Object
 	}
 	return nil
 }
+
+func (r *Repository) AddChange(ctx context.Context, owner string, id bson.ObjectID, change Change) error {
+	if err := validateOwner(owner); err != nil {
+		return err
+	}
+	result, err := r.collection.UpdateOne(ctx, bson.M{"_id": id, "auth0_sub": owner},
+		bson.M{"$push": bson.M{"changes": bson.M{"$each": []Change{change}, "$slice": -100}}})
+	if err == nil && result.MatchedCount == 0 {
+		return ErrNotFound
+	}
+	return err
+}

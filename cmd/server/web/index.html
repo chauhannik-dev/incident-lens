@@ -206,6 +206,12 @@
                     <button type="button" class="secondary" id="export-postmortem">Export Markdown</button>
                   </form>
                 </section></details>
+                <details><summary>Fixture evaluation</summary><section class="detail-section">
+                  <p>Measures keyword matches and citation validity against synthetic scenarios.</p>
+                  <button id="run-evaluation" type="button" class="secondary">Run sample baseline</button>
+                  <label>Load AI evaluation JSON <input id="evaluation-file" type="file" accept=".json,application/json"></label>
+                  <ul id="evaluation-results" aria-live="polite"></ul>
+                </section></details>
                 <details id="incident-memory"><summary>Similar resolved incidents</summary><section class="detail-section"><ul id="memory-results"></ul></section></details>
                 <details><summary>Import metrics and traces</summary><section class="detail-section">
                   <form id="telemetry-import">
@@ -701,6 +707,34 @@
         download.download = "postmortem-" + selectedIncident.id + ".md";
         download.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      function renderEvaluation(report) {
+        if (!Array.isArray(report)) throw new Error("Expected an evaluation report array.");
+        const list = document.querySelector("#evaluation-results");
+        list.replaceChildren();
+        for (const row of report) {
+          const item = document.createElement("li");
+          item.textContent = row.scenario + " · " + (row.error ||
+            "Top 1 / top 3 match: " + (row.top_one ? "yes" : "no") + " / " + (row.top_three ? "yes" : "no") +
+            " · Valid citations: " + row.valid_citations + "/" + row.total_citations +
+            " · Expected citations: " + row.expected_citations + "/" + row.total_citations +
+            " · " + row.latency_ms + " ms · " + row.input_tokens + " input / " + row.output_tokens + " output tokens");
+          list.append(item);
+        }
+      }
+
+      document.querySelector("#run-evaluation").addEventListener("click", async () => {
+        try { renderEvaluation(await api("/api/evaluation/sample")); }
+        catch (error) { showError(error); }
+      });
+      document.querySelector("#evaluation-file").addEventListener("change", async event => {
+        const file = event.currentTarget.files[0];
+        if (!file) return;
+        try {
+          if (file.size > 65536) throw new Error("Evaluation report must be smaller than 64 KiB.");
+          renderEvaluation(JSON.parse(await file.text()));
+        } catch (error) { showError(error); }
       });
 
       async function loadMemory(incident) {

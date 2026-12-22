@@ -190,6 +190,11 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 	if !ok {
 		return nil, ErrNotFound
 	}
+	records := fixtureEvidence(incident, scenario)
+	return s.evidence.SaveSnapshot(ctx, owner, incidentID, append(records, telemetry...))
+}
+
+func fixtureEvidence(incident incidents.Incident, scenario fixtures.Scenario) []evidence.Evidence {
 	span := incident.EndsAt.Sub(incident.StartsAt)
 	records := make([]evidence.Evidence, len(scenario.Logs))
 	for i, excerpt := range scenario.Logs {
@@ -203,7 +208,7 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 			Labels: map[string]string{"service": incident.Service, "scenario": scenario.Key},
 		}
 	}
-	return s.evidence.SaveSnapshot(ctx, owner, incidentID, append(records, telemetry...))
+	return records
 }
 
 func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.ObjectID, mode string) (analysis.Analysis, error) {
@@ -264,6 +269,17 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 	if !ok {
 		return analysis.Analysis{}, ErrNotFound
 	}
+	result, err := sampleResult(scenario, items)
+	if err != nil {
+		return analysis.Analysis{}, err
+	}
+	return s.analyses.Create(ctx, owner, analysis.Analysis{
+		IncidentID: incidentID, SnapshotID: items[0].SnapshotID, Provider: "fixture", Model: "deterministic-sample",
+		Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
+	})
+}
+
+func sampleResult(scenario fixtures.Scenario, items []evidence.Evidence) (analysis.Result, error) {
 	hypothesisEvidence := make([]bson.ObjectID, 0, len(scenario.SupportingLogs))
 	for _, index := range scenario.SupportingLogs {
 		reference := fmt.Sprintf("fixture:%s:%d", scenario.Key, index)
@@ -275,7 +291,7 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 			}
 		}
 		if match.IsZero() {
-			return analysis.Analysis{}, ErrEvidenceUnavailable
+			return analysis.Result{}, ErrEvidenceUnavailable
 		}
 		hypothesisEvidence = append(hypothesisEvidence, match)
 	}
@@ -287,10 +303,7 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 		}},
 		Unknowns: []string{scenario.Unknown}, NextChecks: []string{scenario.NextCheck},
 	}
-	return s.analyses.Create(ctx, owner, analysis.Analysis{
-		IncidentID: incidentID, SnapshotID: items[0].SnapshotID, Provider: "fixture", Model: "deterministic-sample",
-		Result: result, EvidenceIDs: evidenceIDs, Status: "completed",
-	})
+	return result, nil
 }
 
 func (s *Service) ListEvidence(ctx context.Context, owner string, incidentID bson.ObjectID) ([]evidence.Evidence, error) {

@@ -20,6 +20,14 @@ import (
 
 func RegisterRoutes(router *gin.Engine, service *Service, authenticate gin.HandlerFunc) {
 	routes := router.Group("/api", authenticate)
+	routes.GET("/evaluation/sample", func(c *gin.Context) {
+		report, err := EvaluateFixtures(c.Request.Context(), nil)
+		if err != nil {
+			writeInvestigationError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, report)
+	})
 	routes.POST("/demo/seed", func(c *gin.Context) {
 		items, err := service.Seed(c.Request.Context(), auth.OwnerSub(c))
 		if err != nil {

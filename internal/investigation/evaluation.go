@@ -1,0 +1,87 @@
+package investigation
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"incident-lens/fixtures"
+	"incident-lens/internal/analysis"
+	"incident-lens/internal/incidents"
+)
+
+type Evaluation struct {
+	Scenario          string `json:"scenario"`
+	TopOne            bool   `json:"top_one"`
+	TopThree          bool   `json:"top_three"`
+	ValidCitations    int    `json:"valid_citations"`
+	ExpectedCitations int    `json:"expected_citations"`
+	TotalCitations    int    `json:"total_citations"`
+	LatencyMS         int64  `json:"latency_ms"`
+	InputTokens       int64  `json:"input_tokens"`
+	OutputTokens      int64  `json:"output_tokens"`
+	Error             string `json:"error,omitempty"`
+}
+
+// EvaluateFixtures runs the actual analyzer on synthetic inputs only.
+func EvaluateFixtures(ctx context.Context, model analysis.Analyzer) ([]Evaluation, error) {
+	scenarios, err := fixtures.Load()
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]Evaluation, 0, len(scenarios))
+	expectedTerms := map[string][]string{
+		"deployment-latency": {"connection pool"},
+		"queue-backlog":      {"publish", "worker"},
+	}
+	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for _, scenario := range scenarios {
+		row := Evaluation{Scenario: scenario.Title}
+		incident := incidents.Incident{Title: scenario.Title, Description: scenario.Description, Service: scenario.Service,
+			Severity: scenario.Severity, StartsAt: start, EndsAt: start.Add(20 * time.Minute)}
+		records := fixtureEvidence(incident, scenario)
+		valid, expected := map[bson.ObjectID]bool{}, map[bson.ObjectID]bool{}
+		for i := range records {
+			records[i].ID = bson.NewObjectID()
+			valid[records[i].ID] = true
+			expected[records[i].ID] = slices.Contains(scenario.SupportingLogs, i)
+		}
+		var result analysis.Result
+		started := time.Now()
+		if model == nil {
+			result, err = sampleResult(scenario, records)
+		} else {
+			result, row.InputTokens, row.OutputTokens, err = model.Analyze(ctx, incident, records)
+		}
+		row.LatencyMS = time.Since(started).Milliseconds()
+		if err != nil {
+			row.Error = fmt.Sprint(err)
+			rows = append(rows, row)
+			continue
+		}
+		for i, h := range result.Hypotheses {
+			content := strings.ToLower(h.Title + " " + h.Explanation)
+			hit := slices.ContainsFunc(expectedTerms[scenario.Key], func(term string) bool { return strings.Contains(content, term) })
+			if i == 0 {
+				row.TopOne = hit
+			}
+			if i < 3 && hit {
+				row.TopThree = true
+			}
+			for _, id := range h.EvidenceIDs {
+				row.TotalCitations++
+				if valid[id] {
+					row.ValidCitations++
+				}
+				if expected[id] {
+					row.ExpectedCitations++
+				}
+			}
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}

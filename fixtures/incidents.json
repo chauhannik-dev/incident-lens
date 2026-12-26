@@ -190,5 +190,35 @@
       "webhook.delivery.exhausted [error] webhook delivery moved to dead letter queue | attempt=8 retry_count=8 duration_ms=3000 status=502 dead_letter_count=83 retry_queue_depth=7200",
       "webhook.delivery.recovered [info] webhook deliveries are succeeding again | retry_queue_depth=14 duration_ms=130 status=200 deliveries_per_second=55 dead_letter_count=0"
     ]
+  },
+  {
+    "key": "public-api-key-scope",
+    "title": "Public API writes fail after key rotation",
+    "service": "public-api-gateway",
+    "severity": "high",
+    "description": "An integration can still read products and orders after rotating its API key, but its order and refund writes are rejected.",
+    "hypothesis": "The replacement API key may be missing write scopes required by the orders and refunds endpoints.",
+    "summary": "Requests authenticated with the replacement key. Read requests returned HTTP 200, and the gateway logged missing scopes for two writes that returned HTTP 403.",
+    "unknown": "The logs do not show whether the scopes were omitted during key creation or changed later.",
+    "next_check": "Compare this key ID’s grants and rotation audit record with the scopes required by each failing route.",
+    "counter_evidence": [
+      "A separate, properly scoped key successfully created a refund during the incident, which argues against a general refund endpoint outage."
+    ],
+    "supporting_logs": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "confidence": "high",
+    "logs": [
+      "api.key.rotated [info] integration key replaced | integration=demo-store new_key_id=demo-api-02 granted_scopes=products:read,orders:read",
+      "http.request.completed [info] public API read accepted | key_id=demo-api-02 method=GET route=/v1/products status=200",
+      "http.request.completed [info] public API read accepted | key_id=demo-api-02 method=GET route=/v1/orders status=200",
+      "api.authorization.denied [warn] API key authenticated but lacked write scope | key_id=demo-api-02 method=POST route=/v1/orders required_scope=orders:write status=403",
+      "api.authorization.denied [warn] API key authenticated but lacked write scope | key_id=demo-api-02 method=POST route=/v1/refunds required_scope=refunds:write status=403",
+      "http.request.completed [info] refund created with separate scoped key | key_id=demo-api-control method=POST route=/v1/refunds status=201"
+    ]
   }
 ]

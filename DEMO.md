@@ -22,7 +22,7 @@
 
 Choose **Load demo incidents** after updating the app to add any missing scenarios. Existing incidents and their saved evidence stay in place. Select a scenario, collect logs in **Evidence**, and run the sample in **Analysis**. The same scenarios are available at `/playground/`.
 
-All entries below are synthetic. The five additional scenarios adapt the archived ecommerce, fintech, and SaaS fixtures from the [Incident Lens logs generator](https://github.com/chauhannik-dev/incident-lens/tree/96ffe2f/log-generator/fixtures).
+All entries below are synthetic. The catalog, warehouse, routing, ledger, and webhook scenarios adapt the archived ecommerce, fintech, and SaaS fixtures from the [Incident Lens logs generator](https://github.com/chauhannik-dev/incident-lens/tree/96ffe2f/log-generator/fixtures).
 
 | Incident | Evidence to open | What to check next |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ All entries below are synthetic. The five additional scenarios adapt the archive
 | Risk engine timeouts block order routing | 2 s risk-decision timeout, routing HTTP 503, and queue depth reaching 156 | Inspect risk-engine traces and resource usage around the first slow decision. |
 | Ledger posting stalls on row locks | 920 ms row-lock wait, five exhausted write retries, a reconciliation mismatch, and a later zero delta | Identify the blocking transaction and compare reconciliation before and after the backlog drains. |
 | Webhook retries overwhelm the delivery queue | Endpoint HTTP 429, retry queue depth of 7,200, and 83 dead-lettered deliveries | Check rate limits and retry behavior by endpoint. |
+| Public API writes fail after key rotation | The rotated key gets HTTP 200 on `GET /v1/products` and `GET /v1/orders`, then HTTP 403 on `POST /v1/orders` and `POST /v1/refunds`. A key with the expected scopes still succeeds. | Compare the replacement key’s grants with the failing routes’ documented scopes. |
 
 ## Known demo limitations
 

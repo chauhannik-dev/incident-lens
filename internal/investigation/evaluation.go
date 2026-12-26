@@ -41,6 +41,7 @@ func EvaluateFixtures(ctx context.Context, model analysis.Analyzer) ([]Evaluatio
 		"routing-risk-timeout":       {"risk engine", "risk-engine", "risk check"},
 		"ledger-lock-contention":     {"row lock", "lock contention", "blocking lock"},
 		"webhook-recipient-throttle": {"rate limit", "throttl", "429"},
+		"public-api-key-scope":       {"key scope", "missing scope", "insufficient scope", "scope mismatch"},
 	}
 	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	for _, scenario := range scenarios {

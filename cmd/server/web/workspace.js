@@ -26,6 +26,22 @@ function showError(error) {
   message.textContent = error instanceof Error ? error.message : "Something went wrong.";
 }
 
+const confirmation = document.querySelector("#confirmation");
+
+function confirmAction(title, description, action, destructive = false) {
+  if (confirmation.open) return Promise.resolve(false);
+  document.querySelector("#confirmation-title").textContent = title;
+  document.querySelector("#confirmation-description").textContent = description;
+  const button = document.querySelector("#confirmation-action");
+  button.textContent = action;
+  button.toggleAttribute("data-destructive", destructive);
+  confirmation.returnValue = "";
+  confirmation.showModal();
+  return new Promise(resolve => {
+    confirmation.addEventListener("close", () => resolve(confirmation.returnValue === "confirm"), { once: true });
+  });
+}
+
 function setDefaultIncidentWindow(form) {
   const end = new Date();
   const start = new Date(end.getTime() - 30 * 60 * 1000);
@@ -458,10 +474,17 @@ document.querySelector("#refresh-evidence").addEventListener("click", async (eve
 
 const postmortem = document.querySelector("#postmortem-text");
 const approvedPostmortem = document.querySelector("#postmortem-approved");
-document.querySelector("#draft-postmortem").addEventListener("click", () => {
+document.querySelector("#draft-postmortem").addEventListener("click", async () => {
+  const incident = selectedIncident;
   const run = selectedAnalysis;
   if (!run) return;
-  if (postmortem.value.trim() && !window.confirm("Replace the current editor contents with a fresh draft?")) return;
+  if (postmortem.value.trim() && !await confirmAction(
+    "Replace postmortem draft?",
+    "The editor contents will be replaced with a new draft from the selected analysis.",
+    "Replace draft",
+    true
+  )) return;
+  if (selectedIncident !== incident || selectedAnalysis !== run) return;
   const confirmed = run.result.hypotheses.filter(hypothesis => hypothesis.review?.status === "confirmed");
   const list = values => values.map(value => "- " + value).join("\n");
   postmortem.value = [
@@ -690,7 +713,10 @@ async function renderRoute() {
   }
 }
 
-window.addEventListener("hashchange", renderRoute);
+window.addEventListener("hashchange", () => {
+  if (confirmation.open) confirmation.close("cancel");
+  renderRoute();
+});
 
 async function renderSession() {
   const authenticated = await authClient.isAuthenticated();
@@ -754,8 +780,13 @@ document.querySelector("#seed").addEventListener("click", async () => {
   try { await api("/api/demo/seed", { method: "POST" }); await loadIncidents(); message.textContent = "Demo incidents are ready."; } catch (error) { showError(error); }
 });
 document.querySelector("#reset").addEventListener("click", async event => {
-  if (!window.confirm("Reset demo incidents and clear their saved evidence and analyses?")) return;
   const button = event.currentTarget;
+  if (!await confirmAction(
+    "Reset demo data?",
+    "This recreates the demo incidents and clears their saved evidence and analyses.",
+    "Reset demo data",
+    true
+  )) return;
   button.disabled = true;
   try {
     await api("/api/demo/reset", { method: "POST" });
@@ -797,8 +828,14 @@ async function runAnalysis(mode) {
 }
 
 document.querySelector("#analyze").addEventListener("click", () => runAnalysis("sample"));
-document.querySelector("#analyze-ai").addEventListener("click", () => {
-  if (window.confirm("AI analysis sends the incident description and selected evidence excerpts to the configured analysis service. Use synthetic or redacted logs. Continue?")) runAnalysis("ai");
+document.querySelector("#analyze-ai").addEventListener("click", async () => {
+  const incident = selectedIncident;
+  const confirmed = await confirmAction(
+    "Run AI analysis?",
+    "The incident description and selected evidence excerpts are sent to the configured AI service. Use synthetic or redacted logs. This uses one of your daily AI attempts.",
+    "Run AI analysis"
+  );
+  if (confirmed && selectedIncident === incident) await runAnalysis("ai");
 });
 document.querySelector("#helpful").addEventListener("click", () => saveFeedback("helpful"));
 document.querySelector("#correction").addEventListener("click", () => saveFeedback("needs_correction"));

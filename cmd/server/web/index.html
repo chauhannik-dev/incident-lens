@@ -151,6 +151,16 @@
         </section>
       </section>
     </main>
+    <dialog id="confirmation" class="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-description">
+      <form method="dialog">
+        <h2 id="confirmation-title"></h2>
+        <p id="confirmation-description"></p>
+        <div class="button-row">
+          <button value="cancel" autofocus>Cancel</button>
+          <button id="confirmation-action" class="primary" value="confirm"></button>
+        </div>
+      </form>
+    </dialog>
     <script src="/workspace.js" defer></script>
   </body>
 </html>

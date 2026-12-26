@@ -9,7 +9,21 @@
       "deploy checkout version 2.4.1 completed",
       "checkout p95 latency rose from 220ms to 3.8s",
       "database connection pool wait exceeded 2s",
-      "checkout requests timing out while waiting for a database connection"
+      "checkout requests timing out while waiting for a database connection",
+      "checkout.baseline [info] p95_ms=220 timeout_rate_pct=0.1 release=2.4.0",
+      "db.pool.baseline [info] pool_in_use=18 pool_limit=60 checkout_p95_wait_ms=7",
+      "traffic.comparison [info] checkout_requests_per_min=2804 previous_hour=2760",
+      "deployment.health [info] readiness passed | release=2.4.1 replicas_ready=8",
+      "trace.checkout.start [info] trace_id=demo-checkout-14 release=2.4.1 route=/checkout",
+      "db.pool.utilization [warn] pool_in_use=60 pool_limit=60 waiting_requests=96",
+      "db.query.health [info] database_cpu_pct=42 query_p95_ms=34 previous_p95_ms=33",
+      "trace.checkout.wait [warn] trace_id=demo-checkout-14 connection_wait_ms=2490 query_ms=28",
+      "release.comparison [warn] checkout_p95_ms_2_4_1=3780 checkout_p95_ms_2_4_0=241",
+      "deployment.rollback_started [info] target_release=2.4.0 affected_replicas=8",
+      "db.pool.recovered [info] pool_in_use=24 waiting_requests=3 checkout_p95_wait_ms=18",
+      "checkout.recovery_verified [info] checkout_p95_ms=238 timeout_rate_pct=0.2",
+      "checkout.followup [info] no renewed connection wait after normal traffic resumed",
+      "ops.incident.review [info] pool utilization returned to the usual range"
     ],
     "confidence": "high",
     "supporting_logs": [
@@ -21,7 +35,8 @@
     "summary": "Checkout slowed after a deployment and requests waited for database connections.",
     "hypothesis": "The new release may have exhausted the database connection pool.",
     "unknown": "The logs do not prove which code change increased connection use.",
-    "next_check": "Compare connection pool settings and usage before and after version 2.4.1."
+    "next_check": "Compare connection pool settings and usage before and after version 2.4.1.",
+    "log_minutes": [18, 34, 39, 45, 0, 7, 13, 22, 27, 31, 36, 41, 49, 57, 74, 94, 108, 122]
   },
   {
     "key": "queue-backlog",
@@ -33,7 +48,21 @@
       "orders queue depth reached 1200",
       "worker processed 40 messages in one minute",
       "upstream publisher sent 110 messages in one minute",
-      "one worker restarted; no cause recorded"
+      "one worker restarted; no cause recorded",
+      "orders.queue.baseline [info] depth=35 oldest_age_seconds=17 workers_ready=4",
+      "publisher.baseline [info] publish_per_min=75 source=order-intake",
+      "orders.worker.baseline [info] drain_per_min=83 ack_p95_ms=89",
+      "ingestion.batch.started [info] campaign import began | source=partner-batch",
+      "orders.queue.growing [warn] depth=560 oldest_age_seconds=310 workers_ready=3",
+      "broker.check [info] broker p95 latency remained stable | p95_ms=13",
+      "worker.health [warn] three of four workers ready | restart_reason=unavailable",
+      "delivery.retries [warn] retry count increased | retries_per_min=18",
+      "publish.rate_normalized [info] publish_per_min=76 depth=1680",
+      "worker.capacity_restored [info] workers_ready=4 drain_per_min=119",
+      "queue.depth.falling [info] depth=710 oldest_age_seconds=285",
+      "queue.recovered [info] depth=44 oldest_age_seconds=22",
+      "replay.audit [info] dead_letter_count=5 review=pending",
+      "worker.followup [info] no further restart recorded in the observation window"
     ],
     "confidence": "medium",
     "supporting_logs": [
@@ -48,7 +77,8 @@
     "summary": "The orders queue is growing faster than workers drain it.",
     "hypothesis": "A higher publish rate or reduced worker capacity may explain the backlog.",
     "unknown": "The available logs cannot distinguish increased traffic from a worker fault.",
-    "next_check": "Compare publisher rate and healthy worker count over the same time window."
+    "next_check": "Compare publisher rate and healthy worker count over the same time window.",
+    "log_minutes": [48, 51, 54, 61, 0, 8, 16, 27, 35, 41, 58, 66, 74, 83, 101, 116, 128, 140]
   },
   {
     "key": "catalog-index-lag",
@@ -75,8 +105,21 @@
       "search_index.lag [warn] search indexer is behind catalog updates | index_lag_seconds=74 duration_ms=95 searches_per_second=138 cache_hit_rate_percent=72",
       "catalog.search.stale [error] search returned an outdated product document | index_lag_seconds=132 duration_ms=412 status=206 stale_documents=420 cache_hit_rate_percent=61",
       "catalog.search.latency_high [warn] search p95 exceeded storefront objective | p95_ms=1280 threshold_ms=350 duration_ms=1280 searches_per_second=118 stale_documents=510",
-      "search_index.recovered [info] search index caught up with catalog writes | index_lag_seconds=2 duration_ms=91 searches_per_second=145 stale_documents=0 cache_hit_rate_percent=95"
-    ]
+      "search_index.recovered [info] search index caught up with catalog writes | index_lag_seconds=2 duration_ms=91 searches_per_second=145 stale_documents=0 cache_hit_rate_percent=95",
+      "catalog.baseline [info] index_lag_seconds=3 search_p95_ms=145 cache_hit_pct=97",
+      "catalog.changefeed [info] published_updates_per_min=240 indexed_updates_per_min=245",
+      "catalog.batch [info] product updates queued | updates_per_min=930",
+      "indexer.throughput [warn] input_per_min=912 committed_per_min=318",
+      "trace.catalog.compare [info] primary catalog revision=18 search_index_revision=16",
+      "cache.health [info] cache error rate remained below 0.1% during stale result reports",
+      "search.latency.grouped [warn] cache_hit_p95_ms=198 cache_miss_p95_ms=1210",
+      "indexer.worker.health [info] all four indexer workers ready | queue_age_seconds=138",
+      "ingestion.batch.completed [info] write volume returned to 246 per minute",
+      "indexer.drain [info] committed_per_min=341 index_lag_seconds=72",
+      "catalog.search.validation [info] affected product now returns revision=18",
+      "catalog.watch [info] cache hit rate and search latency remained near baseline"
+    ],
+    "log_minutes": [12, 18, 33, 43, 55, 105, 0, 7, 22, 29, 37, 47, 51, 62, 70, 81, 94, 118]
   },
   {
     "key": "fulfillment-stale-stock",
@@ -103,8 +146,21 @@
       "inventory.sync.lag [warn] warehouse stock synchronization is delayed | queue_age_seconds=185 duration_ms=202 reservations_per_minute=62 warehouse_sync_lag_seconds=185",
       "inventory.reservation.conflict [error] reservation rejected because local stock is stale | reservation_conflicts=17 duration_ms=330 status=409 reservations_per_minute=41 warehouse_sync_lag_seconds=230",
       "carrier.label.timeout [error] carrier label service exceeded request deadline | dependency=carrier-labels duration_ms=2200 status=504 carrier_latency_ms=2200 labels_created=0",
-      "fulfillment.queue.recovered [info] warehouse sync backlog returned to normal | queue_age_seconds=5 reservation_conflicts=0 duration_ms=95 reservations_per_minute=67 warehouse_sync_lag_seconds=5 carrier_latency_ms=145"
-    ]
+      "fulfillment.queue.recovered [info] warehouse sync backlog returned to normal | queue_age_seconds=5 reservation_conflicts=0 duration_ms=95 reservations_per_minute=67 warehouse_sync_lag_seconds=5 carrier_latency_ms=145",
+      "warehouse.baseline [info] stock_sync_lag_seconds=4 conflict_pct=0.3 carrier_p95_ms=138",
+      "orders.baseline [info] reservation throughput and order volume near baseline",
+      "warehouse.events [warn] consumer offset stopped advancing | partition=stock-demo-2",
+      "inventory.compare [warn] warehouse revision=48 local revision=43 sku=demo-basket-7",
+      "reservation.impact [warn] order acceptance unaffected | reservations_pending=31",
+      "carrier.probe [warn] label request timed out on an order with a successful reservation",
+      "carrier.control [info] second carrier continued to return HTTP 201 | p95_ms=145",
+      "warehouse.consumer.resumed [info] offset advanced after worker replacement",
+      "inventory.compare [info] warehouse and local revision both 48 for demo-basket-7",
+      "carrier.probe [warn] first carrier still above baseline | p95_ms=650",
+      "carrier.latency.normalized [info] label requests returned HTTP 201 | p95_ms=158",
+      "fulfillment.followup [info] delayed orders awaiting a carrier label were reconciled"
+    ],
+    "log_minutes": [12, 24, 38, 50, 59, 94, 0, 7, 19, 30, 44, 54, 65, 72, 83, 101, 112, 124]
   },
   {
     "key": "routing-risk-timeout",
@@ -131,8 +187,21 @@
       "risk.check.slow [warn] risk engine response is slow | dependency=risk-engine risk_latency_ms=1430 duration_ms=1460 orders_per_second=29 routing_queue_depth=76",
       "risk.check.timeout [error] risk decision exceeded request deadline | dependency=risk-engine timeout_ms=2000 duration_ms=2000 status=504 routing_queue_depth=141 risk_latency_ms=2000",
       "order.routing.failed [error] order could not be routed without a risk decision | route=/api/orders status=503 duration_ms=2050 orders_per_second=0 routing_queue_depth=156",
-      "order.accepted [info] market order accepted after risk engine recovery | route=/api/orders status=202 duration_ms=96 orders_per_second=32 routing_queue_depth=8 route_latency_ms=96"
-    ]
+      "order.accepted [info] market order accepted after risk engine recovery | route=/api/orders status=202 duration_ms=96 orders_per_second=32 routing_queue_depth=8 route_latency_ms=96",
+      "routing.baseline [info] risk_p95_ms=90 queue_depth=10 reject_rate_pct=0.1",
+      "market.traffic [info] order intake stayed near 34 per second",
+      "routing.probe [info] internal routing health endpoint returned HTTP 200",
+      "risk.capacity [warn] risk concurrency in_use=84 limit=90",
+      "risk.trace [warn] trace_id=demo-routing-91 time_waiting_for_risk_ms=1820",
+      "risk.control [info] independent position reads returned HTTP 200",
+      "routing.impact [warn] affected upstream order creation | client_retries_per_min=62",
+      "risk.capacity.restored [info] additional evaluators ready | concurrency_in_use=57",
+      "risk.latency.falling [info] risk_p95_ms=290 routing_queue_depth=102",
+      "routing.queue.drained [info] queue_depth=19 delayed_orders_remaining=7",
+      "routing.recovery_verified [info] risk_p95_ms=103 route_failure_pct=0.1",
+      "orders.reconcile [info] audit of orders timed out at the client remains pending"
+    ],
+    "log_minutes": [10, 17, 33, 41, 51, 95, 0, 6, 24, 28, 37, 45, 58, 65, 73, 84, 109, 121]
   },
   {
     "key": "ledger-lock-contention",
@@ -160,8 +229,21 @@
       "ledger.lock.wait [warn] account ledger row lock wait is elevated | lock_wait_ms=920 duration_ms=965 active_connections=44 max_connections=50 unposted_entries=210",
       "ledger.post.retry_exhausted [error] ledger write retries exhausted | retry_count=5 duration_ms=1510 status=503 unposted_entries=670",
       "ledger.reconciliation.mismatch [error] reconciliation found an unsettled ledger delta | currency=INR reconciliation_delta=1250000 duration_ms=1320 unposted_entries=38",
-      "ledger.reconciliation.completed [info] ledger reconciliation completed after queue drain | reconciliation_delta=0 duration_ms=106 entries_per_second=108 unposted_entries=0"
-    ]
+      "ledger.reconciliation.completed [info] ledger reconciliation completed after queue drain | reconciliation_delta=0 duration_ms=106 entries_per_second=108 unposted_entries=0",
+      "ledger.baseline [info] post_p95_ms=52 lock_wait_p95_ms=4 reconciliation_delta=0",
+      "posting.batch.started [info] settlement batch id=demo-close-22",
+      "database.lock.sample [warn] blocked_accounts=12 waiting_writers=17",
+      "db.query.health [info] read p95 remained stable | p95_ms=31",
+      "ledger.queue.growing [warn] oldest_age_seconds=310 unposted_entries=811",
+      "ledger.audit [info] no duplicate idempotency keys detected among retried writes",
+      "posting.batch.finished [info] settlement batch id=demo-close-22",
+      "database.lock.sample [info] blocked_accounts=1 waiting_writers=3",
+      "ledger.retry.succeeded [info] retry recovered for batch=demo-post-41",
+      "ledger.queue.drained [info] unposted_entries=0",
+      "ledger.reconcile.followup [info] next scheduled audit also reports reconciliation_delta=0",
+      "db.transaction.audit [info] historical lock owner still awaiting investigation"
+    ],
+    "log_minutes": [8, 15, 35, 49, 60, 104, 0, 21, 29, 41, 54, 65, 72, 79, 88, 96, 113, 126]
   },
   {
     "key": "webhook-recipient-throttle",
@@ -188,8 +270,21 @@
       "webhook.endpoint.rate_limited [warn] customer endpoint returned rate limit response | attempt=2 duration_ms=1000 status=429 deliveries_per_second=31 retry_queue_depth=1300",
       "webhook.retry_queue.growing [warn] webhook retry queue is growing | retry_queue_depth=6700 queue_age_seconds=210 duration_ms=218 deliveries_per_second=20",
       "webhook.delivery.exhausted [error] webhook delivery moved to dead letter queue | attempt=8 retry_count=8 duration_ms=3000 status=502 dead_letter_count=83 retry_queue_depth=7200",
-      "webhook.delivery.recovered [info] webhook deliveries are succeeding again | retry_queue_depth=14 duration_ms=130 status=200 deliveries_per_second=55 dead_letter_count=0"
-    ]
+      "webhook.delivery.recovered [info] webhook deliveries are succeeding again | retry_queue_depth=14 duration_ms=130 status=200 deliveries_per_second=55 dead_letter_count=0",
+      "webhook.baseline [info] ack_p95_ms=121 retry_depth=8 dead_letter_count=0",
+      "webhook.incoming [info] publish volume remained near 54 events per second",
+      "webhook.customer.health [info] unrelated endpoint continues returning HTTP 200",
+      "webhook.response.headers [warn] endpoint=customer-demo-a status=429 retry_after=60",
+      "webhook.retry.schedule [warn] observed retry delay below response hint | delay_seconds=15",
+      "webhook.queue.age [warn] oldest_event_age_seconds=505 retry_queue_depth=7020",
+      "webhook.destination.mix [info] rate limit responses dominated by one destination",
+      "webhook.retry.policy [info] scheduler updated to respect Retry-After",
+      "webhook.retry.draining [info] ack_rate_per_second=51 retry_depth=3950",
+      "webhook.delivery.replay [info] prior dead letters flagged for review | review_count=83",
+      "webhook.recovery_verified [info] p95_ms=151 retry_queue_depth=9",
+      "webhook.followup [info] operator replay authorization has not been recorded"
+    ],
+    "log_minutes": [11, 17, 32, 49, 65, 119, 0, 7, 24, 39, 44, 54, 73, 84, 94, 109, 132, 145]
   },
   {
     "key": "public-api-key-scope",
@@ -218,8 +313,21 @@
       "http.request.completed [info] public API read accepted | key_id=demo-api-02 method=GET route=/v1/orders status=200",
       "api.authorization.denied [warn] API key authenticated but lacked write scope | key_id=demo-api-02 method=POST route=/v1/orders required_scope=orders:write status=403",
       "api.authorization.denied [warn] API key authenticated but lacked write scope | key_id=demo-api-02 method=POST route=/v1/refunds required_scope=refunds:write status=403",
-      "http.request.completed [info] refund created with separate scoped key | key_id=demo-api-control method=POST route=/v1/refunds status=201"
-    ]
+      "http.request.completed [info] refund created with separate scoped key | key_id=demo-api-control method=POST route=/v1/refunds status=201",
+      "gateway.baseline [info] demo integration reads and writes accepted | key_id=demo-api-01",
+      "api.control [info] POST /v1/orders returned 201 with key_id=demo-api-control",
+      "api.key.policy_check [info] write routes require explicit orders:write and refunds:write grants",
+      "gateway.requests [info] aggregate HTTP 5xx unchanged across all public API routes",
+      "integration.retry [warn] order writes repeatedly rejected | key_id=demo-api-02 status=403",
+      "gateway.impact [warn] demo-store write success_pct=0 read_success_pct=100",
+      "audit.scope_diff [info] previous key grant list included orders:write,refunds:write",
+      "api.key.reissued [info] scoped replacement issued | key_id=demo-api-03",
+      "http.request.completed [info] POST /v1/orders accepted | key_id=demo-api-03 status=201",
+      "http.request.completed [info] POST /v1/refunds accepted | key_id=demo-api-03 status=201",
+      "integration.recovery [info] write success rose to baseline | read_success_pct=100",
+      "integration.followup [info] rejected writes queued for client reconciliation"
+    ],
+    "log_minutes": [20, 27, 31, 38, 48, 55, 0, 8, 16, 34, 42, 51, 61, 70, 76, 83, 96, 109]
   },
   {
     "key": "transactional-email-smtp-key",
@@ -249,8 +357,21 @@
       "smtp.auth.rejected [error] relay rejected authentication before submission | worker=mailer-a key_id=demo-smtp-01 message_id=demo-verify-92 template=signup_verification smtp_code=535 enhanced_status=5.7.8",
       "mail.queue.delayed [warn] transactional email jobs waiting to retry | pending_count=184 oldest_age_seconds=420",
       "smtp.auth.accepted [info] relay authenticated worker after configuration reload | worker=mailer-a key_id=demo-smtp-02 smtp_code=235",
-      "smtp.message.accepted [info] relay accepted retried receipt for delivery | worker=mailer-a key_id=demo-smtp-02 message_id=demo-receipt-41 smtp_code=250"
-    ]
+      "smtp.message.accepted [info] relay accepted retried receipt for delivery | worker=mailer-a key_id=demo-smtp-02 message_id=demo-receipt-41 smtp_code=250",
+      "mail.baseline [info] pending_count=3 delivery_submission_p95_ms=180",
+      "smtp.delivery.accepted [info] receipt submitted | key_id=demo-smtp-01 smtp_code=250",
+      "mailer.worker.health [info] both workers running | worker_count=2",
+      "smtp.connect [info] relay connection established with TLS | worker=mailer-a",
+      "smtp.auth.accepted [info] control worker uses replacement | worker=mailer-b key_id=demo-smtp-02 smtp_code=235",
+      "mail.queue.sample [warn] order receipts and signup messages delayed | oldest_age_seconds=290",
+      "mail.job.retry [warn] receipt remains deferred | message_id=demo-receipt-41 attempt=3",
+      "smtp.control [info] relay responds normally to control worker | smtp_code=250",
+      "smtp.message.accepted [info] retried verification email accepted | message_id=demo-verify-92 smtp_code=250",
+      "mail.queue.draining [info] pending_count=49 oldest_age_seconds=84",
+      "mail.delivery.webhook [info] destination reported delivery for message_id=demo-receipt-41",
+      "mail.queue.recovered [info] pending_count=4 verification_delivery_audit=pending"
+    ],
+    "log_minutes": [19, 30, 39, 54, 79, 89, 0, 8, 24, 34, 44, 47, 61, 69, 94, 103, 117, 130]
   },
   {
     "key": "auth-ddos-saturation",
@@ -279,7 +400,20 @@
       "auth.capacity.saturated [warn] shared authentication worker pool is full | auth_worker_utilization_pct=100",
       "auth.login.unavailable [error] login failed at capacity limit | route=/login status=503 failure_reason=capacity_exhausted password_rejection_rate=baseline",
       "auth.signup.unavailable [error] new account creation failed at capacity limit | route=/signup status=503 failure_reason=capacity_exhausted",
-      "auth.health.recovered [info] login and signup success recovered after edge mitigation | auth_worker_utilization_pct=48 login_error_pct=0.4 signup_error_pct=0.3"
-    ]
+      "auth.health.recovered [info] login and signup success recovered after edge mitigation | auth_worker_utilization_pct=48 login_error_pct=0.4 signup_error_pct=0.3",
+      "identity.store.baseline [info] database p95_ms=26 auth_dependency_error_pct=0.1",
+      "identity.routes.baseline [info] login_success_pct=99.5 signup_success_pct=99.2",
+      "edge.metrics [warn] anomalous traffic class rose sharply on identity routes",
+      "identity.capacity [warn] worker utilization_pct=87 request_queue_age_ms=410",
+      "auth.store.health [info] identity database query times near baseline | p95_ms=28",
+      "login.symptoms [warn] normal credential rejection rate stayed close to baseline",
+      "auth.control [info] existing sessions continued to validate successfully",
+      "edge.mitigation_enabled [info] automated traffic filtering raised for affected identity routes",
+      "edge.metrics [info] anomalous traffic dropped after mitigation | origin_request_rate=falling",
+      "auth.capacity.recovering [info] utilization_pct=61 login_503_pct=0.8 signup_503_pct=1.0",
+      "auth.synthetic_probe [info] login and new signup completed in two test regions",
+      "identity.followup [info] blocked legitimate requests still under review"
+    ],
+    "log_minutes": [0, 21, 39, 48, 55, 98, 7, 14, 27, 33, 44, 52, 62, 70, 79, 90, 113, 126]
   }
 ]

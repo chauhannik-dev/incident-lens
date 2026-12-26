@@ -49,13 +49,17 @@ func EvaluateFixtures(ctx context.Context, model analysis.Analyzer) ([]Evaluatio
 	for _, scenario := range scenarios {
 		row := Evaluation{Scenario: scenario.Title}
 		incident := incidents.Incident{Title: scenario.Title, Description: scenario.Description, Service: scenario.Service,
-			Severity: scenario.Severity, StartsAt: start, EndsAt: start.Add(20 * time.Minute)}
+			Severity: scenario.Severity, StartsAt: start, EndsAt: start.Add(scenario.Duration())}
 		records := fixtureEvidence(incident, scenario)
 		valid, expected := map[bson.ObjectID]bool{}, map[bson.ObjectID]bool{}
+		expectedRefs := make(map[string]bool, len(scenario.SupportingLogs))
+		for _, index := range scenario.SupportingLogs {
+			expectedRefs[fixtureReference(scenario.Key, index)] = true
+		}
 		for i := range records {
 			records[i].ID = bson.NewObjectID()
 			valid[records[i].ID] = true
-			expected[records[i].ID] = slices.Contains(scenario.SupportingLogs, i)
+			expected[records[i].ID] = expectedRefs[records[i].SourceReference]
 		}
 		var result analysis.Result
 		started := time.Now()

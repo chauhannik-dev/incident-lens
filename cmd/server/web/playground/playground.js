@@ -3,12 +3,14 @@
 const scenarioSelect = document.querySelector("#scenario");
 const logs = document.querySelector("#logs");
 const next = document.querySelector("#next");
+const remaining = document.querySelector("#remaining");
 const replay = document.querySelector("#replay");
 const reveal = document.querySelector("#reveal");
 const answer = document.querySelector("#answer");
 const description = document.querySelector("#description");
 const hypothesis = document.querySelector("#hypothesis");
 let scenarios = [];
+let events = [];
 let step = 0;
 
 function currentScenario() {
@@ -16,26 +18,37 @@ function currentScenario() {
 }
 
 function resetScenario() {
+  const scenario = currentScenario();
+  events = scenario.logs
+    .map((excerpt, index) => ({ excerpt, index, minute: scenario.log_minutes[index] }))
+    .sort((a, b) => a.minute - b.minute);
   step = 0;
   logs.replaceChildren();
   answer.hidden = true;
   hypothesis.value = "";
-  description.textContent = currentScenario().description;
+  description.textContent = scenario.description + ` ${events.length} events over ${events.at(-1).minute} minutes.`;
   next.disabled = false;
+  remaining.disabled = false;
   reveal.disabled = true;
 }
 
 scenarioSelect.addEventListener("change", resetScenario);
 replay.addEventListener("click", resetScenario);
-next.addEventListener("click", () => {
-  const scenario = currentScenario();
-  if (step >= scenario.logs.length) return;
-  const entry = document.createElement("li");
-  entry.textContent = "Event " + (step + 1) + " · " + scenario.logs[step++];
-  logs.append(entry);
-  next.disabled = step === scenario.logs.length;
+function revealEvents(count) {
+  const entries = document.createDocumentFragment();
+  for (const event of events.slice(step, step + count)) {
+    const entry = document.createElement("li");
+    entry.textContent = `Event ${++step} · +${event.minute} min · ${event.excerpt}`;
+    entries.append(entry);
+  }
+  logs.append(entries);
+  next.disabled = step === events.length;
+  remaining.disabled = next.disabled;
   reveal.disabled = !next.disabled;
-});
+}
+
+next.addEventListener("click", () => revealEvents(1));
+remaining.addEventListener("click", () => revealEvents(events.length - step));
 
 reveal.addEventListener("click", () => {
   const scenario = currentScenario();
@@ -45,7 +58,9 @@ reveal.addEventListener("click", () => {
   answer.append(heading);
   for (const text of [
     scenario.hypothesis,
-    "Supporting events: " + scenario.supporting_logs.map(i => i + 1).join(", "),
+    "Supporting events: " + events.flatMap((event, position) =>
+      scenario.supporting_logs.includes(event.index) ? [position + 1] : []
+    ).join(", "),
     "Unknown: " + scenario.unknown,
     "Next check: " + scenario.next_check,
   ]) {

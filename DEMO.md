@@ -22,6 +22,8 @@
 
 Choose **Load demo incidents** after updating the app to add any missing scenarios. Existing incidents and their saved evidence stay in place. Select a scenario, collect logs in **Evidence**, and run the sample in **Analysis**. The same scenarios are available at `/playground/`.
 
+Each scenario includes 18 timestamped events spanning roughly two hours. The logs show normal operation, the onset and impact of the incident, healthy controls or competing signals, mitigation, and recovery checks. If you already collected the shorter demo logs, use **Collect evidence** again before running AI analysis. This creates a new snapshot and preserves previous analyses and their citations. In the playground, you can step through the events or choose **Reveal remaining events**.
+
 All entries below are synthetic. The catalog, warehouse, routing, ledger, and webhook scenarios adapt the archived ecommerce, fintech, and SaaS fixtures from the [Incident Lens logs generator](https://github.com/chauhannik-dev/incident-lens/tree/96ffe2f/log-generator/fixtures).
 
 | Incident | Evidence to open | What to check next |

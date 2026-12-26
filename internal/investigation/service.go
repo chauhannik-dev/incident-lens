@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -105,7 +106,7 @@ func (s *Service) Seed(ctx context.Context, owner string) ([]incidents.Incident,
 		_, err := s.incidents.Create(ctx, owner, incidents.Incident{
 			Title: scenario.Title, Description: scenario.Description, Service: scenario.Service,
 			Severity: scenario.Severity, FixtureKey: scenario.Key,
-			StartsAt: now.Add(-time.Hour), EndsAt: now,
+			StartsAt: now.Add(-scenario.Duration()), EndsAt: now,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("seed fixture incident %q: %w", scenario.Key, err)
@@ -176,10 +177,10 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 			telemetry = append(telemetry, record)
 		}
 	}
-	if len(current) > len(telemetry) && !refresh {
-		return current, nil
-	}
 	if incident.SourceMode == "loki" {
+		if len(current) > len(telemetry) && !refresh {
+			return current, nil
+		}
 		records, err := s.loki.Collect(ctx, incident)
 		if err != nil {
 			return nil, err
@@ -188,7 +189,13 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 	}
 	scenario, ok := s.scenarioFor(incident)
 	if !ok {
+		if len(current) > len(telemetry) && !refresh {
+			return current, nil
+		}
 		return nil, ErrNotFound
+	}
+	if !refresh && len(current)-len(telemetry) == len(scenario.Logs) {
+		return current, nil
 	}
 	records := fixtureEvidence(incident, scenario)
 	return s.evidence.SaveSnapshot(ctx, owner, incidentID, append(records, telemetry...))
@@ -196,19 +203,23 @@ func (s *Service) CollectEvidence(ctx context.Context, owner string, incidentID 
 
 func fixtureEvidence(incident incidents.Incident, scenario fixtures.Scenario) []evidence.Evidence {
 	span := incident.EndsAt.Sub(incident.StartsAt)
+	durationMinutes := int(scenario.Duration() / time.Minute)
 	records := make([]evidence.Evidence, len(scenario.Logs))
 	for i, excerpt := range scenario.Logs {
-		at := incident.StartsAt
-		if len(scenario.Logs) > 1 {
-			at = incident.StartsAt.Add(span * time.Duration(i) / time.Duration(len(scenario.Logs)-1))
-		}
+		at := incident.StartsAt.Add(span * time.Duration(scenario.LogMinutes[i]) / time.Duration(durationMinutes))
 		records[i] = evidence.Evidence{
 			SourceType: "fixture", SourceName: scenario.Key, Timestamp: at,
-			Excerpt: truncateRunes(excerpt, 1000), SourceReference: fmt.Sprintf("fixture:%s:%d", scenario.Key, i),
+			Excerpt: truncateRunes(excerpt, 1000), SourceReference: fixtureReference(scenario.Key, i),
 			Labels: map[string]string{"service": incident.Service, "scenario": scenario.Key},
 		}
 	}
+	// Log indices remain stable for saved sample citations, even when events are added earlier in the timeline.
+	slices.SortStableFunc(records, func(a, b evidence.Evidence) int { return a.Timestamp.Compare(b.Timestamp) })
 	return records
+}
+
+func fixtureReference(key string, index int) string {
+	return fmt.Sprintf("fixture:%s:%d", key, index)
 }
 
 func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.ObjectID, mode string) (analysis.Analysis, error) {
@@ -282,7 +293,7 @@ func (s *Service) Analyze(ctx context.Context, owner string, incidentID bson.Obj
 func sampleResult(scenario fixtures.Scenario, items []evidence.Evidence) (analysis.Result, error) {
 	hypothesisEvidence := make([]bson.ObjectID, 0, len(scenario.SupportingLogs))
 	for _, index := range scenario.SupportingLogs {
-		reference := fmt.Sprintf("fixture:%s:%d", scenario.Key, index)
+		reference := fixtureReference(scenario.Key, index)
 		match := bson.NilObjectID
 		for _, item := range items {
 			if item.SourceReference == reference {

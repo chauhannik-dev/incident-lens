@@ -4,6 +4,8 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"time"
 )
 
 //go:embed incidents.json
@@ -16,6 +18,7 @@ type Scenario struct {
 	Service         string   `json:"service"`
 	Severity        string   `json:"severity"`
 	Logs            []string `json:"logs"`
+	LogMinutes      []int    `json:"log_minutes"`
 	Summary         string   `json:"summary"`
 	Hypothesis      string   `json:"hypothesis"`
 	Confidence      string   `json:"confidence"`
@@ -23,6 +26,10 @@ type Scenario struct {
 	CounterEvidence []string `json:"counter_evidence"`
 	Unknown         string   `json:"unknown"`
 	NextCheck       string   `json:"next_check"`
+}
+
+func (s Scenario) Duration() time.Duration {
+	return time.Duration(slices.Max(s.LogMinutes)) * time.Minute
 }
 
 func Load() ([]Scenario, error) {
@@ -36,6 +43,12 @@ func Load() ([]Scenario, error) {
 	}
 	if len(scenarios) < 2 {
 		return nil, fmt.Errorf("need at least two bundled scenarios")
+	}
+	for _, scenario := range scenarios {
+		if len(scenario.LogMinutes) == 0 || len(scenario.LogMinutes) != len(scenario.Logs) ||
+			slices.Min(scenario.LogMinutes) != 0 || slices.Max(scenario.LogMinutes) == 0 {
+			return nil, fmt.Errorf("invalid fixture timeline for %q", scenario.Key)
+		}
 	}
 	return scenarios, nil
 }

@@ -34,14 +34,15 @@ func EvaluateFixtures(ctx context.Context, model analysis.Analyzer) ([]Evaluatio
 	}
 	rows := make([]Evaluation, 0, len(scenarios))
 	expectedTerms := map[string][]string{
-		"deployment-latency":         {"connection pool"},
-		"queue-backlog":              {"publish", "worker"},
-		"catalog-index-lag":          {"index lag", "indexing delay", "indexer lag"},
-		"fulfillment-stale-stock":    {"warehouse sync", "stale stock", "stale inventory"},
-		"routing-risk-timeout":       {"risk engine", "risk-engine", "risk check"},
-		"ledger-lock-contention":     {"row lock", "lock contention", "blocking lock"},
-		"webhook-recipient-throttle": {"rate limit", "throttl", "429"},
-		"public-api-key-scope":       {"key scope", "missing scope", "insufficient scope", "scope mismatch"},
+		"deployment-latency":           {"connection pool"},
+		"queue-backlog":                {"publish", "worker"},
+		"catalog-index-lag":            {"index lag", "indexing delay", "indexer lag"},
+		"fulfillment-stale-stock":      {"warehouse sync", "stale stock", "stale inventory"},
+		"routing-risk-timeout":         {"risk engine", "risk-engine", "risk check"},
+		"ledger-lock-contention":       {"row lock", "lock contention", "blocking lock"},
+		"webhook-recipient-throttle":   {"rate limit", "throttl", "429"},
+		"public-api-key-scope":         {"key scope", "missing scope", "insufficient scope", "scope mismatch"},
+		"transactional-email-smtp-key": {"smtp credential", "smtp authentication", "revoked smtp key", "stale smtp key"},
 	}
 	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	for _, scenario := range scenarios {

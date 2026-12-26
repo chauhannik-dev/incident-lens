@@ -220,5 +220,36 @@
       "api.authorization.denied [warn] API key authenticated but lacked write scope | key_id=demo-api-02 method=POST route=/v1/refunds required_scope=refunds:write status=403",
       "http.request.completed [info] refund created with separate scoped key | key_id=demo-api-control method=POST route=/v1/refunds status=201"
     ]
+  },
+  {
+    "key": "transactional-email-smtp-key",
+    "title": "Transactional emails stall after SMTP key rotation",
+    "service": "transactional-email-worker",
+    "severity": "high",
+    "description": "Receipts and signup verification emails are queuing while a worker fails to authenticate to the SMTP relay.",
+    "hypothesis": "A worker may have kept using a revoked SMTP credential after the key rotation.",
+    "summary": "The old SMTP key was revoked. A worker still referencing it received SMTP 535 for both email types, and the pending queue reached 184 messages.",
+    "unknown": "The logs do not show whether every worker reloaded the replacement or whether every deferred message reached its inbox.",
+    "next_check": "Compare the loaded key ID across workers and track deferred message IDs through relay acceptance and delivery events.",
+    "counter_evidence": [
+      "SMTP 250 after the reload confirms relay acceptance for the retried receipt. Final mailbox delivery is still unverified."
+    ],
+    "supporting_logs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "confidence": "high",
+    "logs": [
+      "smtp.key.rotated [info] relay key replaced and old key revoked | previous_key_id=demo-smtp-01 active_key_id=demo-smtp-02",
+      "smtp.auth.rejected [error] relay rejected authentication before submission | worker=mailer-a key_id=demo-smtp-01 message_id=demo-receipt-41 template=order_receipt smtp_code=535 enhanced_status=5.7.8",
+      "smtp.auth.rejected [error] relay rejected authentication before submission | worker=mailer-a key_id=demo-smtp-01 message_id=demo-verify-92 template=signup_verification smtp_code=535 enhanced_status=5.7.8",
+      "mail.queue.delayed [warn] transactional email jobs waiting to retry | pending_count=184 oldest_age_seconds=420",
+      "smtp.auth.accepted [info] relay authenticated worker after configuration reload | worker=mailer-a key_id=demo-smtp-02 smtp_code=235",
+      "smtp.message.accepted [info] relay accepted retried receipt for delivery | worker=mailer-a key_id=demo-smtp-02 message_id=demo-receipt-41 smtp_code=250"
+    ]
   }
 ]

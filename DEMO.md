@@ -34,6 +34,7 @@ All entries below are synthetic. The catalog, warehouse, routing, ledger, and we
 | Ledger posting stalls on row locks | 920 ms row-lock wait, five exhausted write retries, a reconciliation mismatch, and a later zero delta | Identify the blocking transaction and compare reconciliation before and after the backlog drains. |
 | Webhook retries overwhelm the delivery queue | Endpoint HTTP 429, retry queue depth of 7,200, and 83 dead-lettered deliveries | Check rate limits and retry behavior by endpoint. |
 | Public API writes fail after key rotation | The rotated key gets HTTP 200 on `GET /v1/products` and `GET /v1/orders`, then HTTP 403 on `POST /v1/orders` and `POST /v1/refunds`. A key with the expected scopes still succeeds. | Compare the replacement key’s grants with the failing routes’ documented scopes. |
+| Transactional emails stall after SMTP key rotation | SMTP `535 5.7.8` for a receipt and a verification email, 184 messages pending, then SMTP `235` and relay acceptance `250` after the worker reloads its key | Check key versions on each worker and follow the queued message IDs through delivery. |
 
 ## Known demo limitations
 

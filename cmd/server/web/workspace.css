@@ -91,6 +91,37 @@ h3 { font-size: 1.05rem; }
 .page-heading .subheading { margin-top: 7px; }
 .status-line { margin-top: 12px; padding: 9px 12px; border-radius: 8px; background: var(--tint); font-size: .88rem; }
 .status-line:empty { display: none; }
+.activity-slot { position: sticky; top: 8px; z-index: 2; }
+.activity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  margin: 8px 0;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+  box-shadow: var(--shadow);
+  font-size: .88rem;
+}
+.activity::before, button[data-pending]::before {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: activity-spin .8s linear infinite;
+}
+button[data-pending] { opacity: 1; cursor: progress; }
+button[data-pending]::before { margin-inline-end: .45em; vertical-align: -.04em; }
+@keyframes activity-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .activity::before, button[data-pending]::before { animation: none; }
+}
 .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); }
 .queue-tools { padding: 16px; background: var(--panel); border-radius: 14px 14px 0 0; }
 .search-field { flex: 1; min-width: 170px; }

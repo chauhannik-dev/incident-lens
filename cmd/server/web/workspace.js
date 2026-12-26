@@ -5,6 +5,29 @@ let sessionReady = false;
 const message = document.querySelector("#message");
 const signedOut = document.querySelector("#signed-out");
 const signedIn = document.querySelector("#signed-in");
+const activity = document.querySelector("#activity");
+const pendingActivities = new Map();
+
+function renderActivity() {
+  activity.textContent = [...new Set(pendingActivities.values())].join(" · ");
+  activity.hidden = pendingActivities.size === 0;
+}
+
+function beginActivity(label, button, ...relatedButtons) {
+  const id = Symbol();
+  pendingActivities.set(id, label);
+  const buttons = button ? [button, ...relatedButtons] : [];
+  const previousStates = buttons.map(control => control.disabled);
+  buttons.forEach(control => { control.disabled = true; });
+  button?.setAttribute("data-pending", "");
+  renderActivity();
+  return () => {
+    pendingActivities.delete(id);
+    buttons.forEach((control, index) => { control.disabled = previousStates[index]; });
+    button?.removeAttribute("data-pending");
+    renderActivity();
+  };
+}
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -130,7 +153,7 @@ document.querySelector("#github-deployments").addEventListener("submit", async e
   const repository = event.currentTarget.elements.repository.value.trim();
   const button = event.submitter;
   const list = document.querySelector("#github-deployment-results");
-  button.disabled = true;
+  const finish = beginActivity("Finding GitHub deployments…", button);
   try {
     const deployments = await api("/api/incidents/" + incident.id + "/github-deployments?repository=" + encodeURIComponent(repository));
     if (selectedIncident !== incident) return;
@@ -153,7 +176,7 @@ document.querySelector("#github-deployments").addEventListener("submit", async e
     }
     if (!deployments.length) list.textContent = "No recent deployment records near this incident.";
   } catch (error) { if (selectedIncident === incident) list.textContent = error.message; }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 
 document.querySelector("#add-change").addEventListener("submit", async event => {
@@ -163,7 +186,7 @@ document.querySelector("#add-change").addEventListener("submit", async event => 
   const data = new FormData(form);
   const payload = { title: data.get("title"), at: new Date(data.get("at")).toISOString(), url: data.get("url") };
   const button = form.querySelector("button");
-  button.disabled = true;
+  const finish = beginActivity("Saving deployment…", button);
   try {
     const change = await api("/api/incidents/" + incident.id + "/changes", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
@@ -174,7 +197,7 @@ document.querySelector("#add-change").addEventListener("submit", async event => 
       renderTimeline();
     }
   } catch (error) { showError(error); }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 
 document.querySelector("#telemetry-import").addEventListener("submit", async event => {
@@ -182,7 +205,7 @@ document.querySelector("#telemetry-import").addEventListener("submit", async eve
   const incident = selectedIncident;
   const form = event.currentTarget;
   const button = event.submitter;
-  button.disabled = true;
+  const finish = beginActivity("Importing telemetry…", button);
   try {
     const observations = JSON.parse(form.elements.observations.value);
     const data = await api("/api/incidents/" + incident.id + "/telemetry", {
@@ -192,7 +215,7 @@ document.querySelector("#telemetry-import").addEventListener("submit", async eve
     renderEvidence(data.evidence);
     message.textContent = "Telemetry saved in a new evidence snapshot.";
   } catch (error) { showError(error); }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 
 function renderDependencies(records) {
@@ -302,12 +325,14 @@ function renderAnalysis(item) {
       link.addEventListener("click", async (event) => {
         event.preventDefault();
         const incident = selectedIncident;
+        const finish = beginActivity("Loading cited evidence…");
         try {
           const data = await api(`/api/incidents/${incident.id}/analyses/${item.id}/evidence`);
           if (selectedIncident !== incident) return;
           renderEvidence(data.evidence, "Snapshot from " + new Date(item.created_at).toLocaleString());
           openEvidence("evidence-" + id);
-        } catch (error) { showError(error); }
+        } catch (error) { if (selectedIncident === incident) showError(error); }
+        finally { finish(); }
       });
       citations.append(link);
     }
@@ -337,7 +362,7 @@ function renderAnalysis(item) {
     reviewForm.append(status, note, counter, save);
     reviewForm.addEventListener("submit", async event => {
       event.preventDefault();
-      save.disabled = true;
+      const finish = beginActivity("Saving verification…", save);
       try {
         const review = { status: status.value, note: note.value };
         if (counter.value) review.counter_evidence_id = counter.value;
@@ -346,7 +371,7 @@ function renderAnalysis(item) {
         });
         message.textContent = "Hypothesis verification saved.";
       } catch (error) { showError(error); }
-      finally { save.disabled = false; }
+      finally { finish(); }
     });
     card.append(reviewForm);
     hypotheses.append(card);
@@ -368,9 +393,29 @@ function addTextItemsToCard(card, headingText, values) {
   card.append(heading, list);
 }
 
+let queueRequest = 0;
+
 async function loadIncidents() {
-  incidents = await api("/api/incidents");
-  renderQueue();
+  const request = ++queueRequest;
+  const finish = beginActivity("Fetching incidents…");
+  const list = document.querySelector("#incidents");
+  const loading = document.querySelector("#queue-loading");
+  list.setAttribute("aria-busy", "true");
+  loading.hidden = incidents.length > 0;
+  try {
+    const items = await api("/api/incidents");
+    if (request === queueRequest) {
+      incidents = items;
+      loading.hidden = true;
+      renderQueue();
+    }
+  } finally {
+    if (request === queueRequest) {
+      loading.hidden = true;
+      list.removeAttribute("aria-busy");
+    }
+    finish();
+  }
 }
 
 function renderQueue() {
@@ -412,7 +457,7 @@ function renderQueue() {
     item.append(row);
     list.append(item);
   }
-  if (!matching.length) {
+  if (!matching.length && document.querySelector("#queue-loading").hidden) {
     const item = document.createElement("li");
     item.className = "empty-state";
     item.textContent = incidents.length ? "No incidents match these filters." : "No incidents yet. Load demo incidents or create one.";
@@ -461,7 +506,7 @@ document.querySelector("#compare-runs").addEventListener("click", () => {
 document.querySelector("#refresh-evidence").addEventListener("click", async (event) => {
   const incident = selectedIncident;
   const button = event.currentTarget;
-  button.disabled = true;
+  const finish = beginActivity("Refreshing evidence…", button);
   try {
     const data = await api("/api/incidents/" + incident.id + "/evidence?refresh=true", { method: "POST" });
     if (selectedIncident !== incident) return;
@@ -469,7 +514,7 @@ document.querySelector("#refresh-evidence").addEventListener("click", async (eve
     openEvidence();
     message.textContent = "Collected " + data.count + " records in a new snapshot.";
   } catch (error) { showError(error); }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 
 const postmortem = document.querySelector("#postmortem-text");
@@ -514,7 +559,7 @@ document.querySelector("#postmortem-form").addEventListener("submit", async even
   const markdown = postmortem.value;
   if (!approvedPostmortem.checked) return;
   const button = event.submitter;
-  button.disabled = true;
+  const finish = beginActivity("Saving postmortem…", button);
   try {
     await api("/api/incidents/" + incident.id + "/postmortem", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ markdown })
@@ -528,7 +573,7 @@ document.querySelector("#postmortem-form").addEventListener("submit", async even
       message.textContent = "Postmortem saved and incident marked completed.";
     }
   } catch (error) { showError(error); }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 document.querySelector("#export-postmortem").addEventListener("click", () => {
   if (!postmortem.value.trim()) return;
@@ -555,17 +600,21 @@ function renderEvaluation(report) {
   }
 }
 
-document.querySelector("#run-evaluation").addEventListener("click", async () => {
+document.querySelector("#run-evaluation").addEventListener("click", async event => {
+  const finish = beginActivity("Running sample evaluation…", event.currentTarget);
   try { renderEvaluation(await api("/api/evaluation/sample")); }
   catch (error) { showError(error); }
+  finally { finish(); }
 });
 document.querySelector("#evaluation-file").addEventListener("change", async event => {
   const file = event.currentTarget.files[0];
   if (!file) return;
+  const finish = beginActivity("Reading evaluation report…");
   try {
     if (file.size > 65536) throw new Error("Evaluation report must be smaller than 64 KiB.");
     renderEvaluation(JSON.parse(await file.text()));
   } catch (error) { showError(error); }
+  finally { finish(); }
 });
 
 async function loadMemory(incident) {
@@ -676,7 +725,9 @@ async function selectIncident(incident) {
   const historyRequest = loadRuns(incident).then(() => {
     if (selectedIncident === incident) renderAnalysis(analysisRuns[0] || null);
   });
-  await Promise.all([evidenceRequest, historyRequest, loadMemory(incident)]);
+  const results = await Promise.allSettled([evidenceRequest, historyRequest, loadMemory(incident)]);
+  const failed = results.find(result => result.status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 async function renderRoute() {
@@ -693,10 +744,12 @@ async function renderRoute() {
     }
     showPage("incident");
     const changed = selectedIncident !== incident;
+    const finish = changed ? beginActivity("Loading incident details…") : null;
     const loading = changed ? selectIncident(incident) : Promise.resolve();
     showIncidentView(match[2]);
     if (changed) document.querySelector("#incident-title").focus({ preventScroll: true });
     try { await loading; } catch (error) { if (selectedIncident === incident) showError(error); }
+    finally { finish?.(); }
     return;
   }
   selectedIncident = null;
@@ -735,6 +788,7 @@ async function renderSession() {
 }
 
 async function start() {
+  const finish = beginActivity("Loading workspace…");
   try {
     const response = await fetch("/api/auth/config");
     if (!response.ok) throw new Error("Could not load sign-in configuration.");
@@ -763,21 +817,33 @@ async function start() {
     await renderSession();
   } catch (error) {
     showError(error);
-  }
+  } finally { finish(); }
 }
 
-document.querySelector("#login").addEventListener("click", async () => {
+document.querySelector("#login").addEventListener("click", async event => {
+  const finish = beginActivity("Opening sign-in…", event.currentTarget);
   try { await authClient.loginWithRedirect(); } catch (error) { showError(error); }
+  finally { finish(); }
 });
 document.querySelector("#signup").addEventListener("click", async (event) => {
   event.preventDefault();
+  const finish = beginActivity("Opening sign-up…");
   try { await authClient.loginWithRedirect({ authorizationParams: { screen_hint: "signup" } }); } catch (error) { showError(error); }
+  finally { finish(); }
 });
-document.querySelector("#logout").addEventListener("click", () => {
-  authClient.logout({ logoutParams: { returnTo: window.location.origin } });
+document.querySelector("#logout").addEventListener("click", async event => {
+  const finish = beginActivity("Signing out…", event.currentTarget);
+  try { await authClient.logout({ logoutParams: { returnTo: window.location.origin } }); } catch (error) { showError(error); }
+  finally { finish(); }
 });
-document.querySelector("#seed").addEventListener("click", async () => {
-  try { await api("/api/demo/seed", { method: "POST" }); await loadIncidents(); message.textContent = "Demo incidents are ready."; } catch (error) { showError(error); }
+document.querySelector("#seed").addEventListener("click", async event => {
+  const finish = beginActivity("Loading demo incidents…", event.currentTarget, document.querySelector("#reset"));
+  try {
+    await api("/api/demo/seed", { method: "POST" });
+    await loadIncidents();
+    message.textContent = "Demo incidents are ready.";
+  } catch (error) { showError(error); }
+  finally { finish(); }
 });
 document.querySelector("#reset").addEventListener("click", async event => {
   const button = event.currentTarget;
@@ -787,34 +853,38 @@ document.querySelector("#reset").addEventListener("click", async event => {
     "Reset demo data",
     true
   )) return;
-  button.disabled = true;
+  const finish = beginActivity("Resetting demo data…", button, document.querySelector("#seed"));
   try {
     await api("/api/demo/reset", { method: "POST" });
     await loadIncidents();
     button.closest("details").open = false;
     message.textContent = "Your demo incidents were reset.";
   } catch (error) { showError(error); }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 
 document.querySelector("#collect").addEventListener("click", async event => {
   const incident = selectedIncident;
   const button = event.currentTarget;
-  button.disabled = true;
+  const finish = beginActivity("Collecting evidence…", button);
   try {
     const data = await api("/api/incidents/" + incident.id + "/evidence", { method: "POST" });
     if (selectedIncident !== incident) return;
     renderEvidence(data.evidence);
     message.textContent = "Collected " + data.count + " records.";
   } catch (error) { if (selectedIncident === incident) showError(error); }
-  finally { button.disabled = false; }
+  finally { finish(); }
 });
 
 async function runAnalysis(mode) {
   const incident = selectedIncident;
-  const buttons = [document.querySelector("#analyze"), document.querySelector("#analyze-ai")];
-  buttons.forEach(button => { button.disabled = true; });
-  message.textContent = "Running " + (mode === "ai" ? "AI" : "sample") + " analysis…";
+  const sample = document.querySelector("#analyze");
+  const ai = document.querySelector("#analyze-ai");
+  if (!incident || sample.disabled || ai.disabled) return;
+  const finish = mode === "ai"
+    ? beginActivity("Running AI analysis…", ai, sample)
+    : beginActivity("Running sample analysis…", sample, ai);
+  message.textContent = "";
   try {
     const item = await api("/api/incidents/" + incident.id + "/analyze", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode })
@@ -824,7 +894,7 @@ async function runAnalysis(mode) {
     await loadRuns(incident);
     if (selectedIncident === incident) message.textContent = "Analysis complete. Review the cited records.";
   } catch (error) { if (selectedIncident === incident) showError(error); }
-  finally { buttons.forEach(button => { button.disabled = false; }); }
+  finally { finish(); }
 }
 
 document.querySelector("#analyze").addEventListener("click", () => runAnalysis("sample"));
@@ -850,6 +920,7 @@ document.querySelector("#create-incident").addEventListener("submit", async (eve
     severity: form.get("severity"), starts_at: new Date(form.get("startsAt")).toISOString(),
     ends_at: new Date(form.get("endsAt")).toISOString()
   };
+  const finish = beginActivity("Creating incident…", event.submitter);
   try {
     const incident = await api("/api/incidents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     formElement.reset();
@@ -857,6 +928,7 @@ document.querySelector("#create-incident").addEventListener("submit", async (eve
     await loadIncidents();
     window.location.hash = incidentRoute(incident.id, "overview");
   } catch (error) { showError(error); }
+  finally { finish(); }
 });
 
 document.querySelector("#new-incident").addEventListener("click", () => { window.location.hash = "#new"; });
@@ -869,10 +941,15 @@ document.querySelector("#cancel-create").addEventListener("click", () => { windo
 
 async function saveFeedback(rating) {
   if (!selectedAnalysis) return;
+  const helpful = document.querySelector("#helpful");
+  const correction = document.querySelector("#correction");
+  const [button, other] = rating === "helpful" ? [helpful, correction] : [correction, helpful];
+  const finish = beginActivity("Saving feedback…", button, other);
   try {
     await api(`/api/analyses/${selectedAnalysis.id}/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rating }) });
     message.textContent = "Thanks, your feedback was saved.";
   } catch (error) { showError(error); }
+  finally { finish(); }
 }
 
 start();

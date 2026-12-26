@@ -251,5 +251,35 @@
       "smtp.auth.accepted [info] relay authenticated worker after configuration reload | worker=mailer-a key_id=demo-smtp-02 smtp_code=235",
       "smtp.message.accepted [info] relay accepted retried receipt for delivery | worker=mailer-a key_id=demo-smtp-02 message_id=demo-receipt-41 smtp_code=250"
     ]
+  },
+  {
+    "key": "auth-ddos-saturation",
+    "title": "Login and signup fail during a DDoS incident",
+    "service": "identity-api",
+    "severity": "critical",
+    "description": "People see temporary errors when signing in or creating an account during a distributed denial-of-service incident.",
+    "hypothesis": "A DDoS traffic surge may have saturated shared authentication capacity, causing both routes to fail.",
+    "summary": "An edge DDoS alert coincided with a full auth worker pool and HTTP 503 responses on login and signup. Both routes recovered after edge mitigation.",
+    "unknown": "Aggregated logs cannot determine which users were affected or how many legitimate requests were blocked at the edge.",
+    "next_check": "Compare edge and origin request outcomes by route before and after mitigation, and check the impact on legitimate sign-ins and signups.",
+    "counter_evidence": [
+      "Password rejection counts stayed near baseline, which argues against invalid credentials as the main explanation for the increase in errors."
+    ],
+    "supporting_logs": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "confidence": "medium",
+    "logs": [
+      "auth.health.baseline [info] login and signup completing normally | auth_worker_utilization_pct=37 login_error_pct=0.3 signup_error_pct=0.2",
+      "edge.ddos.alert [warn] edge reported a distributed traffic surge on identity routes | traffic_class=automated",
+      "auth.capacity.saturated [warn] shared authentication worker pool is full | auth_worker_utilization_pct=100",
+      "auth.login.unavailable [error] login failed at capacity limit | route=/login status=503 failure_reason=capacity_exhausted password_rejection_rate=baseline",
+      "auth.signup.unavailable [error] new account creation failed at capacity limit | route=/signup status=503 failure_reason=capacity_exhausted",
+      "auth.health.recovered [info] login and signup success recovered after edge mitigation | auth_worker_utilization_pct=48 login_error_pct=0.4 signup_error_pct=0.3"
+    ]
   }
 ]

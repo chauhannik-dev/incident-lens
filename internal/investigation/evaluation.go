@@ -43,6 +43,7 @@ func EvaluateFixtures(ctx context.Context, model analysis.Analyzer) ([]Evaluatio
 		"webhook-recipient-throttle":   {"rate limit", "throttl", "429"},
 		"public-api-key-scope":         {"key scope", "missing scope", "insufficient scope", "scope mismatch"},
 		"transactional-email-smtp-key": {"smtp credential", "smtp authentication", "revoked smtp key", "stale smtp key"},
+		"auth-ddos-saturation":         {"ddos", "distributed traffic surge", "authentication capacity", "auth saturation"},
 	}
 	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	for _, scenario := range scenarios {

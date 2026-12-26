@@ -18,6 +18,22 @@
 6. If AI analysis is configured, optionally run it and review the cited evidence. If Loki is configured, create a Loki incident only for a service and time range known to exist in that Loki instance.
 7. Use **Reset demo incidents** to restore the signed-in user's fixtures.
 
+## Demo evidence by incident
+
+Choose **Load demo incidents** after updating the app to add any missing scenarios. Existing incidents and their saved evidence stay in place. Select a scenario, choose **Collect evidence**, and then choose **Run sample analysis**. The same scenarios are available at `/playground/`.
+
+All entries below are synthetic. The five additional scenarios adapt the archived ecommerce, fintech, and SaaS fixtures from the [Incident Lens logs generator](https://github.com/chauhannik-dev/incident-lens/tree/96ffe2f/log-generator/fixtures).
+
+| Incident | Evidence to open | What to check next |
+| --- | --- | --- |
+| Checkout latency after deployment | Release 2.4.1, p95 rising from 220 ms to 3.8 s, and requests waiting over 2 s for a database connection | Compare the pool configuration and utilization across the release. |
+| Orders queue backlog | 1,200 messages queued, 110 published per minute, 40 processed per minute, and a worker restart | Compare publishing rate with healthy worker count. |
+| Catalog search returns stale products | 132 s of index lag, a stale-product response, and p95 search latency of 1.28 s | Compare write volume with indexer throughput and check latency by cache hit or miss. |
+| Warehouse sync delays fulfillment | 230 s of stock sync lag, 17 reservation conflicts, and a separate carrier-label HTTP 504 | Trace the stock update delay and check carrier latency independently. |
+| Risk engine timeouts block order routing | 2 s risk-decision timeout, routing HTTP 503, and queue depth reaching 156 | Inspect risk-engine traces and resource usage around the first slow decision. |
+| Ledger posting stalls on row locks | 920 ms row-lock wait, five exhausted write retries, a reconciliation mismatch, and a later zero delta | Identify the blocking transaction and compare reconciliation before and after the backlog drains. |
+| Webhook retries overwhelm the delivery queue | Endpoint HTTP 429, retry queue depth of 7,200, and 83 dead-lettered deliveries | Check rate limits and retry behavior by endpoint. |
+
 ## Known demo limitations
 
 - Free hosting can sleep while idle, so the first request may take longer.

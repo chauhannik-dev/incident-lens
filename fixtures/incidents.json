@@ -12,7 +12,11 @@
       "checkout requests timing out while waiting for a database connection"
     ],
     "confidence": "high",
-    "supporting_logs": [1, 2, 3],
+    "supporting_logs": [
+      1,
+      2,
+      3
+    ],
     "counter_evidence": [],
     "summary": "Checkout slowed after a deployment and requests waited for database connections.",
     "hypothesis": "The new release may have exhausted the database connection pool.",
@@ -32,11 +36,159 @@
       "one worker restarted; no cause recorded"
     ],
     "confidence": "medium",
-    "supporting_logs": [0, 1, 2, 3],
-    "counter_evidence": ["No logs identify why the worker restarted."],
+    "supporting_logs": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "counter_evidence": [
+      "No logs identify why the worker restarted."
+    ],
     "summary": "The orders queue is growing faster than workers drain it.",
     "hypothesis": "A higher publish rate or reduced worker capacity may explain the backlog.",
     "unknown": "The available logs cannot distinguish increased traffic from a worker fault.",
     "next_check": "Compare publisher rate and healthy worker count over the same time window."
+  },
+  {
+    "key": "catalog-index-lag",
+    "title": "Catalog search returns stale products",
+    "service": "catalog-search-api",
+    "severity": "medium",
+    "description": "Storefront searches return outdated product data and take longer than usual.",
+    "hypothesis": "Search index lag may explain the stale results and contribute to the slowdown.",
+    "summary": "Index lag rose to 132 seconds as stale product documents appeared and search p95 reached 1.28 seconds.",
+    "unknown": "The evidence does not identify what slowed indexing or how much of the search latency came from lower cache hit rates.",
+    "next_check": "Compare indexer throughput and catalog write volume, then check search latency by cache hit or miss.",
+    "counter_evidence": [
+      "A deployment alone does not explain the lag. Search recovered as the index caught up, with no rollback recorded."
+    ],
+    "supporting_logs": [
+      2,
+      3,
+      4
+    ],
+    "confidence": "medium",
+    "logs": [
+      "deploy [info] catalog search release deployed | version=6.1.0 replicas=4 duration_ms=67",
+      "catalog.search.completed [info] product search completed | route=/api/search result_count=24 duration_ms=82 status=200 searches_per_second=142 cache_hit_rate_percent=96",
+      "search_index.lag [warn] search indexer is behind catalog updates | index_lag_seconds=74 duration_ms=95 searches_per_second=138 cache_hit_rate_percent=72",
+      "catalog.search.stale [error] search returned an outdated product document | index_lag_seconds=132 duration_ms=412 status=206 stale_documents=420 cache_hit_rate_percent=61",
+      "catalog.search.latency_high [warn] search p95 exceeded storefront objective | p95_ms=1280 threshold_ms=350 duration_ms=1280 searches_per_second=118 stale_documents=510",
+      "search_index.recovered [info] search index caught up with catalog writes | index_lag_seconds=2 duration_ms=91 searches_per_second=145 stale_documents=0 cache_hit_rate_percent=95"
+    ]
+  },
+  {
+    "key": "fulfillment-stale-stock",
+    "title": "Warehouse sync delays fulfillment",
+    "service": "fulfillment-api",
+    "severity": "high",
+    "description": "Stock reservations are being rejected and some carrier label requests are timing out.",
+    "hypothesis": "Warehouse sync lag may explain the reservation conflicts. The carrier label timeout may be a separate failure.",
+    "summary": "Stale local stock was reported with 17 reservation conflicts while warehouse sync lag reached 230 seconds.",
+    "unknown": "The logs do not show whether warehouse synchronization and the carrier timeout share a cause.",
+    "next_check": "Compare warehouse event timestamps with local stock updates, then check carrier latency independently.",
+    "counter_evidence": [
+      "Carrier requests returned HTTP 504, which the inventory conflict logs do not explain."
+    ],
+    "supporting_logs": [
+      2,
+      3,
+      4
+    ],
+    "confidence": "medium",
+    "logs": [
+      "deploy [info] fulfillment release deployed | version=6.1.0 replicas=3 duration_ms=66",
+      "inventory.reservation.created [info] inventory reserved for order | reservation_conflicts=0 duration_ms=71 status=201 reservations_per_minute=66 warehouse_sync_lag_seconds=4",
+      "inventory.sync.lag [warn] warehouse stock synchronization is delayed | queue_age_seconds=185 duration_ms=202 reservations_per_minute=62 warehouse_sync_lag_seconds=185",
+      "inventory.reservation.conflict [error] reservation rejected because local stock is stale | reservation_conflicts=17 duration_ms=330 status=409 reservations_per_minute=41 warehouse_sync_lag_seconds=230",
+      "carrier.label.timeout [error] carrier label service exceeded request deadline | dependency=carrier-labels duration_ms=2200 status=504 carrier_latency_ms=2200 labels_created=0",
+      "fulfillment.queue.recovered [info] warehouse sync backlog returned to normal | queue_age_seconds=5 reservation_conflicts=0 duration_ms=95 reservations_per_minute=67 warehouse_sync_lag_seconds=5 carrier_latency_ms=145"
+    ]
+  },
+  {
+    "key": "routing-risk-timeout",
+    "title": "Risk engine timeouts block order routing",
+    "service": "order-routing-api",
+    "severity": "high",
+    "description": "Market orders stop routing while the service waits for risk decisions.",
+    "hypothesis": "Risk engine timeouts may be blocking routing and causing the queue to grow.",
+    "summary": "Risk checks reached a 2-second timeout. Order routing returned HTTP 503 and the queue reached 156.",
+    "unknown": "The logs do not show why risk-check latency increased.",
+    "next_check": "Compare risk-engine request traces, queue depth, and resource usage around the first slow check.",
+    "counter_evidence": [
+      "Routing recovered when risk decisions resumed, with no routing rollback recorded."
+    ],
+    "supporting_logs": [
+      2,
+      3,
+      4
+    ],
+    "confidence": "medium",
+    "logs": [
+      "deploy [info] order routing release deployed | version=1.8.2 replicas=4 duration_ms=74",
+      "order.accepted [info] market order accepted | route=/api/orders status=202 duration_ms=89 orders_per_second=34 routing_queue_depth=12 route_latency_ms=89",
+      "risk.check.slow [warn] risk engine response is slow | dependency=risk-engine risk_latency_ms=1430 duration_ms=1460 orders_per_second=29 routing_queue_depth=76",
+      "risk.check.timeout [error] risk decision exceeded request deadline | dependency=risk-engine timeout_ms=2000 duration_ms=2000 status=504 routing_queue_depth=141 risk_latency_ms=2000",
+      "order.routing.failed [error] order could not be routed without a risk decision | route=/api/orders status=503 duration_ms=2050 orders_per_second=0 routing_queue_depth=156",
+      "order.accepted [info] market order accepted after risk engine recovery | route=/api/orders status=202 duration_ms=96 orders_per_second=32 routing_queue_depth=8 route_latency_ms=96"
+    ]
+  },
+  {
+    "key": "ledger-lock-contention",
+    "title": "Ledger posting stalls on row locks",
+    "service": "ledger-api",
+    "severity": "high",
+    "description": "Ledger writes are retrying and reconciliation reports an unsettled delta.",
+    "hypothesis": "Row lock contention may have delayed posting and caused a temporary reconciliation mismatch.",
+    "summary": "Ledger row lock waits rose to 920 ms, write retries were exhausted, and reconciliation reported a mismatch.",
+    "unknown": "The logs do not identify which transaction held the blocking lock or whether the backlog explains the entire mismatch.",
+    "next_check": "Inspect blocked transactions and posting retries, then compare reconciliation before and after the queue drains.",
+    "counter_evidence": [
+      "Reconciliation later reported a zero delta. These logs do not establish a permanent accounting discrepancy."
+    ],
+    "supporting_logs": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "confidence": "medium",
+    "logs": [
+      "deploy [info] ledger release deployed | version=1.8.2 replicas=3 duration_ms=68",
+      "ledger.entry.posted [info] ledger entry posted idempotently | currency=INR duration_ms=45 status=201 entries_per_second=115 unposted_entries=4",
+      "ledger.lock.wait [warn] account ledger row lock wait is elevated | lock_wait_ms=920 duration_ms=965 active_connections=44 max_connections=50 unposted_entries=210",
+      "ledger.post.retry_exhausted [error] ledger write retries exhausted | retry_count=5 duration_ms=1510 status=503 unposted_entries=670",
+      "ledger.reconciliation.mismatch [error] reconciliation found an unsettled ledger delta | currency=INR reconciliation_delta=1250000 duration_ms=1320 unposted_entries=38",
+      "ledger.reconciliation.completed [info] ledger reconciliation completed after queue drain | reconciliation_delta=0 duration_ms=106 entries_per_second=108 unposted_entries=0"
+    ]
+  },
+  {
+    "key": "webhook-recipient-throttle",
+    "title": "Webhook retries overwhelm the delivery queue",
+    "service": "webhook-delivery-api",
+    "severity": "high",
+    "description": "Webhook deliveries are delayed and events are reaching the dead-letter queue.",
+    "hypothesis": "Downstream rate limiting may have driven retries faster than the delivery queue could drain.",
+    "summary": "A customer endpoint returned HTTP 429, the retry queue reached 7,200, and 83 events were in the dead-letter queue.",
+    "unknown": "The evidence does not show whether one endpoint or multiple endpoints contributed most of the backlog.",
+    "next_check": "Break down 429s and retry depth by endpoint, then check whether retries respected Retry-After and backoff.",
+    "counter_evidence": [
+      "Deliveries recovered in the final event. That does not show whether previously dead-lettered events were replayed."
+    ],
+    "supporting_logs": [
+      2,
+      3,
+      4
+    ],
+    "confidence": "medium",
+    "logs": [
+      "deploy [info] webhook delivery release deployed | version=4.3.0 replicas=3 duration_ms=59",
+      "webhook.delivery.succeeded [info] webhook endpoint acknowledged event | attempt=1 duration_ms=116 status=200 deliveries_per_second=52 delivery_latency_ms=116 retry_queue_depth=0",
+      "webhook.endpoint.rate_limited [warn] customer endpoint returned rate limit response | attempt=2 duration_ms=1000 status=429 deliveries_per_second=31 retry_queue_depth=1300",
+      "webhook.retry_queue.growing [warn] webhook retry queue is growing | retry_queue_depth=6700 queue_age_seconds=210 duration_ms=218 deliveries_per_second=20",
+      "webhook.delivery.exhausted [error] webhook delivery moved to dead letter queue | attempt=8 retry_count=8 duration_ms=3000 status=502 dead_letter_count=83 retry_queue_depth=7200",
+      "webhook.delivery.recovered [info] webhook deliveries are succeeding again | retry_queue_depth=14 duration_ms=130 status=200 deliveries_per_second=55 dead_letter_count=0"
+    ]
   }
 ]

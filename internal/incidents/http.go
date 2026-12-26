@@ -12,7 +12,15 @@ import (
 	"incident-lens/internal/auth"
 )
 
-func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFunc, allowedLokiURL string) {
+type incidentResponse struct {
+	Incident
+	DemoGuide string `json:"demo_guide,omitempty"`
+}
+
+func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFunc, allowedLokiURL string, demoGuides map[string]string) {
+	describe := func(incident Incident) incidentResponse {
+		return incidentResponse{Incident: incident, DemoGuide: demoGuides[incident.FixtureKey]}
+	}
 	routes := router.Group("/api/incidents", authenticate)
 	routes.GET("", func(c *gin.Context) {
 		items, err := store.ListByOwner(c.Request.Context(), auth.OwnerSub(c))
@@ -20,7 +28,11 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, items)
+		response := make([]incidentResponse, len(items))
+		for i, item := range items {
+			response[i] = describe(item)
+		}
+		c.JSON(http.StatusOK, response)
 	})
 	routes.POST("", func(c *gin.Context) {
 		var incident Incident
@@ -38,7 +50,7 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusCreated, saved)
+		c.JSON(http.StatusCreated, describe(saved))
 	})
 	routes.GET("/:id", func(c *gin.Context) {
 		id, ok := incidentID(c)
@@ -50,7 +62,7 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, incident)
+		c.JSON(http.StatusOK, describe(incident))
 	})
 	routes.GET("/:id/github-deployments", func(c *gin.Context) {
 		id, ok := incidentID(c)
@@ -133,7 +145,7 @@ func RegisterRoutes(router *gin.Engine, store Store, authenticate gin.HandlerFun
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, saved)
+		c.JSON(http.StatusOK, describe(saved))
 	})
 	routes.DELETE("/:id", func(c *gin.Context) {
 		id, ok := incidentID(c)

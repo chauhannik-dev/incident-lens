@@ -15,6 +15,7 @@ type Scenario struct {
 	Key             string   `json:"key"`
 	Title           string   `json:"title"`
 	Description     string   `json:"description"`
+	Guide           string   `json:"guide"`
 	Service         string   `json:"service"`
 	Severity        string   `json:"severity"`
 	Logs            []string `json:"logs"`

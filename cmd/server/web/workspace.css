@@ -153,6 +153,15 @@ button[data-pending]::before { margin-inline-end: .45em; vertical-align: -.04em;
 .section-heading { margin-bottom: 18px; }
 .section-heading label { min-width: 145px; }
 .overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.demo-guide {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--tint);
+}
+.demo-guide p { max-width: 78ch; margin-top: 6px; }
+.demo-guide p:last-child { color: var(--muted); }
 .overview-card, .content-card, .finding-card, .analysis-side > div, #run-comparison > section {
   min-width: 0;
   border: 1px solid var(--line);

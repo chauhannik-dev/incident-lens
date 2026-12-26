@@ -8,6 +8,7 @@ const replay = document.querySelector("#replay");
 const reveal = document.querySelector("#reveal");
 const answer = document.querySelector("#answer");
 const description = document.querySelector("#description");
+const guide = document.querySelector("#guide");
 const hypothesis = document.querySelector("#hypothesis");
 let scenarios = [];
 let events = [];
@@ -27,6 +28,8 @@ function resetScenario() {
   answer.hidden = true;
   hypothesis.value = "";
   description.textContent = scenario.description + ` ${events.length} events over ${events.at(-1).minute} minutes.`;
+  guide.textContent = scenario.guide || "";
+  guide.hidden = !scenario.guide;
   next.disabled = false;
   remaining.disabled = false;
   reveal.disabled = true;

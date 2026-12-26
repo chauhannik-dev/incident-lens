@@ -11,7 +11,7 @@
 ## 3–5 minute walkthrough
 
 1. Open the app and sign in.
-2. Choose **Load demo incidents**. Open the deployment latency incident and point out its service, time window, and Fixture source.
+2. Choose **Load demo incidents**. Open the deployment latency incident and read **Investigate this demo** in Overview to explain what the audience should look for.
 3. Open **Evidence** and choose **Collect evidence**. Then open **Analysis** and choose **Run sample analysis**. Open a cited evidence record and show how its ID matches a hypothesis citation.
 4. Explain the hypothesis as a lead for an engineer to verify, not a confirmed root cause. Show a safe next check and submit feedback.
 5. Open the ambiguous queue incident, collect its evidence, and run sample analysis. Highlight the unknowns and the need for another check.

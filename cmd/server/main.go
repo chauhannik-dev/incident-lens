@@ -142,7 +142,12 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 			"mode":        map[bool]string{true: "fixture-and-loki", false: "fixture-only"}[cfg.LokiURL != ""],
 		})
 	})
-	incidents.RegisterRoutes(router, incidentStore, authenticate, cfg.LokiPublicURL)
+	scenarios, scenarioErr := fixtures.Load()
+	demoGuides := make(map[string]string, len(scenarios))
+	for _, scenario := range scenarios {
+		demoGuides[scenario.Key] = scenario.Guide
+	}
+	incidents.RegisterRoutes(router, incidentStore, authenticate, cfg.LokiPublicURL, demoGuides)
 	investigation.RegisterRoutes(router, investigationService, authenticate)
 	router.GET("/api/auth/me", authenticate, func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"sub": auth.OwnerSub(c)})
@@ -153,8 +158,7 @@ func newRouter(cfg config.Config, incidentStore incidents.Store, authenticate gi
 		panic(err)
 	}
 	router.GET("/playground/scenarios", func(c *gin.Context) {
-		scenarios, err := fixtures.Load()
-		if err != nil {
+		if scenarioErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load scenarios"})
 			return
 		}

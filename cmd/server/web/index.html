@@ -77,6 +77,11 @@
                 <a data-view="postmortem">Postmortem</a>
               </nav>
               <section data-panel="overview" class="detail-section" aria-label="Overview">
+                <section id="demo-guide" class="demo-guide" aria-labelledby="demo-guide-title" hidden>
+                  <h2 id="demo-guide-title">Investigate this demo</h2>
+                  <p id="demo-guide-context"></p>
+                  <p>Open <a data-view="evidence">Evidence</a> and choose <strong>Collect evidence</strong> to load the simulated logs. Trace the sequence in <a data-view="timeline">Timeline</a>, then choose <strong>Run sample analysis</strong> in <a data-view="analysis">Analysis</a> and open a citation to check the hypothesis.</p>
+                </section>
                 <div class="overview-grid">
                   <a class="overview-card" data-view="timeline"><span>Incident window</span><strong id="incident-window"></strong><span>Open timeline →</span></a>
                   <a class="overview-card" data-view="evidence"><span>Collected evidence</span><strong id="overview-evidence">0 records</strong><span>Open evidence →</span></a>

@@ -708,6 +708,8 @@ async function selectIncident(incident) {
   renderEvidence([]);
   document.querySelector("#incident-title").textContent = incident.title;
   document.querySelector("#incident-description").textContent = incident.description;
+  document.querySelector("#demo-guide-context").textContent = incident.demo_guide || "";
+  document.querySelector("#demo-guide").hidden = !incident.demo_guide;
   document.querySelector("#incident-window").textContent =
     new Date(incident.starts_at).toLocaleString() + " – " + new Date(incident.ends_at).toLocaleTimeString();
   const meta = document.querySelector("#incident-meta");

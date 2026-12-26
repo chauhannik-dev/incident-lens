@@ -12,7 +12,7 @@
 
 1. Open the app and sign in.
 2. Choose **Load demo incidents**. Open the deployment latency incident and point out its service, time window, and Fixture source.
-3. Choose **Collect evidence**, then **Run sample analysis**. Open a cited evidence record and show how its ID matches a hypothesis citation.
+3. Open **Evidence** and choose **Collect evidence**. Then open **Analysis** and choose **Run sample analysis**. Open a cited evidence record and show how its ID matches a hypothesis citation.
 4. Explain the hypothesis as a lead for an engineer to verify, not a confirmed root cause. Show a safe next check and submit feedback.
 5. Open the ambiguous queue incident, collect its evidence, and run sample analysis. Highlight the unknowns and the need for another check.
 6. If AI analysis is configured, optionally run it and review the cited evidence. If Loki is configured, create a Loki incident only for a service and time range known to exist in that Loki instance.
@@ -20,7 +20,7 @@
 
 ## Demo evidence by incident
 
-Choose **Load demo incidents** after updating the app to add any missing scenarios. Existing incidents and their saved evidence stay in place. Select a scenario, choose **Collect evidence**, and then choose **Run sample analysis**. The same scenarios are available at `/playground/`.
+Choose **Load demo incidents** after updating the app to add any missing scenarios. Existing incidents and their saved evidence stay in place. Select a scenario, collect logs in **Evidence**, and run the sample in **Analysis**. The same scenarios are available at `/playground/`.
 
 All entries below are synthetic. The five additional scenarios adapt the archived ecommerce, fintech, and SaaS fixtures from the [Incident Lens logs generator](https://github.com/chauhannik-dev/incident-lens/tree/96ffe2f/log-generator/fixtures).
 
